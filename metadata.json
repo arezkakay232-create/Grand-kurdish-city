@@ -1,0 +1,6 @@
+{
+  "name": "AREZ THEFT CITY 3D",
+  "description": "یارییەکی مۆبایلی 3D Open World بە گرافیکی کارتۆنی، شۆفێری ئۆتۆمبێل، ئەرک و چالاکی، سیستەمی ڕۆژ و شەو، کەشوهەوا و AI لە شارێکی زیندوودا.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
