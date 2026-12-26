@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Heart, X } from 'lucide-react';
 import { ActivityModal } from './components/ActivityModal';
+import { BabyBirthModal } from './components/BabyBirthModal';
+import { BankModal } from './components/BankModal';
 import { FullMapModal } from './components/FullMapModal';
 import { GameHUD } from './components/GameHUD';
 import { HouseModal, SafehouseOverlay } from './components/HouseModal';
@@ -7,9 +10,11 @@ import { NpcChatModal } from './components/NpcChatModal';
 import { PauseSettingsModal } from './components/PauseSettingsModal';
 import { PhoneMissionModal } from './components/PhoneMissionModal';
 import { ShopModal } from './components/ShopModal';
+import { TaxiDestinationModal } from './components/TaxiDestinationModal';
 import { TitleScreen } from './components/TitleScreen';
 import { GameEngine } from './game/engine';
 import {
+  BirthAnnouncementInfo,
   DEFAULT_CUSTOMIZATION,
   DEFAULT_SETTINGS,
   GameSettings,
@@ -20,6 +25,7 @@ import {
   PlayerCustomization,
   SaveSlotData,
   ShopType,
+  getNpcDialect,
 } from './game/types';
 
 function readSaveSlots(): Array<SaveSlotData | null> {
@@ -49,6 +55,9 @@ export default function App() {
   const [screen, setScreen] = useState<'title' | 'playing'>('title');
   const [settings, setSettings] = useState<GameSettings>(() => readSettings());
   const [playerName, setPlayerName] = useState<string>(() => localStorage.getItem('arez_city_player_name') ?? '');
+  const [selectedGender, setSelectedGender] = useState<'boy' | 'girl'>(() =>
+    localStorage.getItem('arez_city_player_gender') === 'girl' ? 'girl' : 'boy'
+  );
   const [saveSlots, setSaveSlots] = useState<Array<SaveSlotData | null>>(() => readSaveSlots());
   const [activeShop, setActiveShop] = useState<ShopType | null>(null);
   const [pauseMode, setPauseMode] = useState<'pause' | 'settings_only' | 'load_only' | null>(null);
@@ -58,20 +67,31 @@ export default function App() {
     open: false,
     houseId: null,
   });
-  const [phoneModal, setPhoneModal] = useState<{ open: boolean; briefingType: MissionType | null }>({
+  const [phoneModal, setPhoneModal] = useState<{
+    open: boolean;
+    briefingType: MissionType | null;
+    girlNpcIndex?: number | null;
+  }>({
     open: false,
     briefingType: null,
+    girlNpcIndex: null,
   });
   const [npcConfrontation, setNpcConfrontation] = useState<NpcConfrontationInfo | null>(null);
+  const [birthAnnouncement, setBirthAnnouncement] = useState<BirthAnnouncementInfo | null>(null);
 
   const [hud, setHud] = useState<HudState>({
     cityId: settings.cityId,
     cash: 350,
+    bankBalance: 0,
+    hasAtmCard: false,
+    salaryAmount: 250,
+    salaryCooldownSec: 0,
     health: 100,
     wantedStars: 0,
     bustedProgress: 0,
     inVehicle: false,
     vehicleType: null,
+    gear: 'D',
     speedKmh: 0,
     cameraMode: 'third',
     isSitting: false,
@@ -90,13 +110,33 @@ export default function App() {
     ownedHouses: [],
     completedMissionTypes: [],
     playerSpouse: null,
+    girlContacts: [],
+    isSleeping: false,
+    gameDay: 1,
+    hairGrowthDays: 0,
+    spouseFollowMode: 'follow',
+    childFollowMode: 'follow',
+    teaServiceActive: false,
+    familyBaby: null,
+    isBirthScene: false,
+    ambulanceLaborActive: false,
     npcMarriagesCount: 0,
     activeShayiLabel: null,
     customWaypoint: null,
+    taxiState: {
+      phase: 'idle',
+      distanceMeters: 0,
+      fare: 25,
+      driverNameCkb: 'کاک هێمن (تاکسی)',
+      driverNameEn: 'Kak Hemn (Taxi)',
+      destLabelCkb: null,
+      destLabelEn: null,
+    },
     nearbyNpc: null,
     nearbyPrompt: null,
     activeMission: null,
     toast: null,
+    incomingProposal: null,
     fpsActual: 60,
   });
 
@@ -138,13 +178,29 @@ export default function App() {
     const container = canvasMountRef.current;
     if (!container) return;
 
-    const engine = new GameEngine(container, settings, DEFAULT_CUSTOMIZATION, {
+    const initialCustom: PlayerCustomization =
+      selectedGender === 'girl'
+        ? {
+            ...DEFAULT_CUSTOMIZATION,
+            gender: 'girl',
+            shirtColor: '#e11d48',
+            pantsColor: '#e11d48',
+            sashColor: '#fbbf24',
+            hatStyle: 'jamadani',
+            hatColor: '#f8fafc',
+            hairStyle: 'long',
+            beardStyle: 'none',
+          }
+        : DEFAULT_CUSTOMIZATION;
+
+    const engine = new GameEngine(container, settings, initialCustom, {
       onHudUpdate: (nextHud) => setHud(nextHud),
       onOpenShop: handleOpenShop,
       onOpenHouse: (houseId) => handleOpenHouse(houseId),
       onRequestMissionBriefing: handleRequestMissionBriefing,
       onNpcConfrontation: handleNpcConfrontation,
       onPauseRequest: handlePauseRequest,
+      onBirthAnnouncement: (info) => setBirthAnnouncement(info),
     });
     engineRef.current = engine;
 
@@ -162,10 +218,21 @@ export default function App() {
     engineRef.current?.updateSettings(next);
   };
 
-  const handleStartNew = (chosenName: string, chosenCity: KurdistanCityId) => {
+  const handleSelectGender = (gender: 'boy' | 'girl') => {
+    setSelectedGender(gender);
+    localStorage.setItem('arez_city_player_gender', gender);
+    engineRef.current?.setPlayerGender(gender);
+  };
+
+  const handleStartNew = (
+    chosenName: string,
+    chosenCity: KurdistanCityId,
+    chosenGender: 'boy' | 'girl'
+  ) => {
     const clean = chosenName.trim() || (settings.language === 'ckb' ? 'ئارێز' : 'Arez');
     setPlayerName(clean);
     localStorage.setItem('arez_city_player_name', clean);
+    handleSelectGender(chosenGender);
     if (chosenCity !== settings.cityId) {
       handleUpdateSettings({ ...settings, cityId: chosenCity });
     }
@@ -177,6 +244,10 @@ export default function App() {
     if (data.playerName) {
       setPlayerName(data.playerName);
       localStorage.setItem('arez_city_player_name', data.playerName);
+    }
+    if (data.customization?.gender) {
+      setSelectedGender(data.customization.gender);
+      localStorage.setItem('arez_city_player_gender', data.customization.gender);
     }
     if (data.cityId && data.cityId !== settings.cityId) {
       handleUpdateSettings({ ...settings, cityId: data.cityId });
@@ -204,8 +275,10 @@ export default function App() {
         <TitleScreen
           language={settings.language}
           playerName={playerName}
+          selectedGender={selectedGender}
           selectedCity={settings.cityId}
           latestSave={latestSave}
+          onSelectGender={handleSelectGender}
           onSelectCity={(cityId) => handleUpdateSettings({ ...settings, cityId })}
           onStartNew={handleStartNew}
           onContinue={handleLoadSlot}
@@ -250,7 +323,19 @@ export default function App() {
           wantedStars={hud.wantedStars}
           stealthProgress={hud.stealthClearProgress}
           playerSpouse={hud.playerSpouse}
+          gameDay={hud.gameDay}
+          hairGrowthDays={hud.hairGrowthDays}
+          spouseFollowMode={hud.spouseFollowMode}
+          childFollowMode={hud.childFollowMode}
+          teaServiceActive={hud.teaServiceActive}
+          familyBaby={hud.familyBaby}
+          ambulanceLaborActive={hud.ambulanceLaborActive}
           isDancingShayi={hud.isDancingShayi}
+          isSleeping={hud.isSleeping}
+          onToggleSpouseFollow={(mode) => engineRef.current?.setSpouseFollowMode(mode)}
+          onToggleChildFollow={(mode) => engineRef.current?.setChildFollowMode(mode)}
+          onAskSpouseTea={() => engineRef.current?.requestTeaFromSpouse()}
+          onCallAmbulance={() => engineRef.current?.callAmbulanceForBirth()}
           onToggleShayi={() => engineRef.current?.toggleShayi()}
           onRest={() => engineRef.current?.restInHouse()}
           onOpenWardrobe={() => handleOpenShop('clothes')}
@@ -262,13 +347,37 @@ export default function App() {
         />
       ) : null}
 
+      {/* Central Bank & Street ATM Modal */}
+      {activeShop === 'bank' || activeShop === 'atm' ? (
+        <BankModal
+          mode={activeShop}
+          language={settings.language}
+          playerName={playerName}
+          cash={hud.cash}
+          bankBalance={hud.bankBalance}
+          hasAtmCard={hud.hasAtmCard}
+          salaryAmount={hud.salaryAmount}
+          salaryCooldownSec={hud.salaryCooldownSec}
+          onIssueCard={() => engineRef.current?.issueAtmCard() ?? false}
+          onDeposit={(amount) => engineRef.current?.depositToBank(amount) ?? false}
+          onWithdraw={(amount) => engineRef.current?.withdrawFromBank(amount) ?? false}
+          onCollectSalary={() => engineRef.current?.collectSalary() ?? false}
+          onSetGpsToBank={() => engineRef.current?.setGpsToBank()}
+          onClose={() => {
+            setActiveShop(null);
+            engineRef.current?.setPaused(false);
+          }}
+        />
+      ) : null}
+
       {/* Shops & Character Customization */}
-      {activeShop ? (
+      {activeShop && activeShop !== 'bank' && activeShop !== 'atm' ? (
         <ShopModal
           initialTab={activeShop}
           language={settings.language}
           cityId={hud.cityId}
           cash={hud.cash}
+          wantedStars={hud.wantedStars}
           customization={engineRef.current?.getCustomization() ?? DEFAULT_CUSTOMIZATION}
           ownedVehicles={hud.ownedVehicles}
           ownedGadgets={hud.ownedGadgets}
@@ -279,6 +388,12 @@ export default function App() {
           }}
           onSaveCustom={(next: PlayerCustomization, cost: number) => {
             engineRef.current?.buyOutfitOrUpdateCustom(next, cost);
+          }}
+          onApplyHaircut={(patch, cost) => {
+            if (engineRef.current?.applyHaircut(patch, cost)) {
+              setActiveShop(null);
+              engineRef.current?.setPaused(false);
+            }
           }}
           onBuySpawnVehicle={(type, color) => {
             const ok = engineRef.current?.buyOrSpawnVehicle(type, color);
@@ -291,11 +406,18 @@ export default function App() {
             engineRef.current?.buyOrEquipGadget(g, price);
           }}
           onBuyDrink={() => {
-            engineRef.current?.buyEnergyDrink();
+            if (engineRef.current?.buyEnergyDrink()) {
+              setActiveShop(null);
+              engineRef.current?.setPaused(false);
+            }
           }}
           onBuyTea={(item) => {
-            engineRef.current?.buyTea(item);
+            if (engineRef.current?.buyTea(item)) {
+              setActiveShop(null);
+              engineRef.current?.setPaused(false);
+            }
           }}
+          onPoliceAction={(action) => engineRef.current?.callPoliceFromPhone(action) ?? false}
         />
       ) : null}
 
@@ -323,14 +445,25 @@ export default function App() {
       {phoneModal.open ? (
         <PhoneMissionModal
           language={settings.language}
+          cityId={hud.cityId}
           playerName={playerName}
+          cash={hud.cash}
+          wantedStars={hud.wantedStars}
           initialBriefingType={phoneModal.briefingType}
+          initialGirlNpcIndex={phoneModal.girlNpcIndex}
           completedMissionTypes={hud.completedMissionTypes}
+          girlContacts={hud.girlContacts}
+          playerSpouse={hud.playerSpouse}
+          spouseFollowMode={hud.spouseFollowMode}
+          childFollowMode={hud.childFollowMode}
+          familyBaby={hud.familyBaby}
           onBeginClose={() => {
+            engineRef.current?.setPhoneCameraMode(false, false, 1);
             engineRef.current?.setPhoneOpen(false);
           }}
           onClose={() => {
-            setPhoneModal({ open: false, briefingType: null });
+            setPhoneModal({ open: false, briefingType: null, girlNpcIndex: null });
+            engineRef.current?.setPhoneCameraMode(false, false, 1);
             engineRef.current?.setPhoneOpen(false);
             engineRef.current?.setPaused(false);
           }}
@@ -338,20 +471,50 @@ export default function App() {
             engineRef.current?.startMission(type);
           }}
           onOpenMap={() => {
-            setPhoneModal({ open: false, briefingType: null });
+            setPhoneModal({ open: false, briefingType: null, girlNpcIndex: null });
             engineRef.current?.setPhoneOpen(false);
             setFullMapOpen(true);
           }}
           onOpenHouses={() => {
-            setPhoneModal({ open: false, briefingType: null });
+            setPhoneModal({ open: false, briefingType: null, girlNpcIndex: null });
             engineRef.current?.setPhoneOpen(false);
             handleOpenHouse(null);
           }}
           onOpenShop={(shop) => {
-            setPhoneModal({ open: false, briefingType: null });
+            setPhoneModal({ open: false, briefingType: null, girlNpcIndex: null });
             engineRef.current?.setPhoneOpen(false);
             handleOpenShop(shop);
           }}
+          onCallPolice={(action) => engineRef.current?.callPoliceFromPhone(action) ?? false}
+          onCallAmbulance={() => engineRef.current?.callAmbulanceForBirth() ?? false}
+          onToggleSpouseFollow={(mode) => engineRef.current?.setSpouseFollowMode(mode)}
+          onToggleChildFollow={(mode) => engineRef.current?.setChildFollowMode(mode)}
+          onAskSpouseTea={() => engineRef.current?.requestTeaFromSpouse() ?? false}
+          onCallTaxi={() => engineRef.current?.callTaxiFromPhone()}
+          onDialCode={(code) => engineRef.current?.applyPhoneDialCode(code) ?? 'unknown'}
+          onSetCameraMode={(active, selfie, zoom) =>
+            engineRef.current?.setPhoneCameraMode(active, selfie, zoom)
+          }
+          onCaptureFrame={(filter, highRes) =>
+            engineRef.current?.capturePhoneFrame(filter, highRes) ?? null
+          }
+        />
+      ) : null}
+
+      {/* Phone Taxi Interactive Destination Picker when seated in front seat */}
+      {screen === 'playing' && hud.taxiState.phase === 'choosing_dest' ? (
+        <TaxiDestinationModal
+          language={settings.language}
+          cityId={hud.cityId}
+          driverNameCkb={hud.taxiState.driverNameCkb}
+          driverNameEn={hud.taxiState.driverNameEn}
+          fare={hud.taxiState.fare}
+          cash={hud.cash}
+          engineRef={engineRef}
+          onSelectDestination={(x, z, labelCkb, labelEn) =>
+            engineRef.current?.setTaxiDestination(x, z, labelCkb, labelEn)
+          }
+          onExitTaxi={() => engineRef.current?.exitTaxiRide()}
         />
       ) : null}
 
@@ -379,6 +542,7 @@ export default function App() {
           language={settings.language}
           cityId={hud.cityId}
           playerName={playerName}
+          playerGender={selectedGender}
           cash={hud.cash}
           playerSpouse={hud.playerSpouse}
           info={npcConfrontation}
@@ -409,12 +573,125 @@ export default function App() {
             setNpcConfrontation(null);
             engineRef.current?.setPaused(false);
           }}
+          onAffectionBoost={(delta) => {
+            engineRef.current?.boostNpcAffection(npcConfrontation.npcIndex, delta);
+          }}
+          onCollectPhoneNumber={(npcIndex) => {
+            const saved = engineRef.current?.collectGirlPhoneNumber(npcIndex);
+            if (saved) {
+              setNpcConfrontation((curr) =>
+                curr ? { ...curr, hasPhoneNumber: true, phoneNumber: saved.phoneNumber } : null
+              );
+            }
+          }}
+          onCallGirlOnPhone={(npcIndex) => {
+            engineRef.current?.collectGirlPhoneNumber(npcIndex);
+            setNpcConfrontation(null);
+            engineRef.current?.setPhoneOpen(true);
+            engineRef.current?.setPaused(true);
+            setPhoneModal({ open: true, briefingType: null, girlNpcIndex: npcIndex });
+          }}
+          onToggleSpouseFollow={(mode) => engineRef.current?.setSpouseFollowMode(mode)}
+          onToggleChildFollow={(mode) => engineRef.current?.setChildFollowMode(mode)}
+          onAskSpouseTea={() => engineRef.current?.requestTeaFromSpouse()}
+          onCallAmbulance={() => engineRef.current?.callAmbulanceForBirth()}
+          familyBaby={hud.familyBaby}
           onClose={() => {
             setNpcConfrontation(null);
             engineRef.current?.setPaused(false);
           }}
         />
       ) : null}
+
+      {/* Hospital Doctor Newborn Hand-off & Baby Naming Modal */}
+      {screen === 'playing' && birthAnnouncement ? (
+        <BabyBirthModal
+          language={settings.language}
+          info={birthAnnouncement}
+          onConfirmName={(name) => {
+            engineRef.current?.confirmBabyName(name);
+            setBirthAnnouncement(null);
+          }}
+        />
+      ) : null}
+
+      {/* Male NPC Love & Marriage Proposal Popup */}
+      {screen === 'playing' &&
+      selectedGender === 'girl' &&
+      hud.incomingProposal &&
+      !npcConfrontation &&
+      !phoneModal.open &&
+      !activeShop &&
+      !houseModal.open ? (() => {
+        const proposalDialect = getNpcDialect(hud.cityId, hud.incomingProposal.npcIndex);
+        const proposalText =
+          settings.language === 'ckb'
+            ? proposalDialect === 'badini'
+              ? `«ئەز گەلەک حەز ژ تە دکەم! ئەڤ گوستیلا زێڕی و ${hud.incomingProposal.marayiGift} دینار مارەیی پێشکێشە — ئەرێ دێ هەڤژینیێ دگەل من کەی؟»`
+              : proposalDialect === 'hawrami'
+              ? `«من فرە تۆم گەرەکەن! ئەی گوستیلە زێڕە و ${hud.incomingProposal.marayiGift} دینار مارەییە پێشکەشەن — چەنیم هاوسەرگیری کەری؟»`
+              : `«من زۆرم خۆشدەوێیت! ئەم ئەڵقە زێڕە و ${hud.incomingProposal.marayiGift} دینار مارەییە پێشکەشە — ئایا هاوسەرگیریم لەگەڵ دەکەیت؟»`
+            : `"I really love you! Here is a golden ring & ${hud.incomingProposal.marayiGift} IQD Marayi — will you marry me?"`;
+        const acceptText =
+          settings.language === 'ckb'
+            ? proposalDialect === 'badini'
+              ? 'رازیمە — مارە و شایی!'
+              : proposalDialect === 'hawrami'
+              ? 'رازینا — مارەیی و شایی!'
+              : 'ڕازیم — مارەیی و شایی!'
+            : 'Yes! Marry & Dance Shayi!';
+        const declineText =
+          settings.language === 'ckb'
+            ? proposalDialect === 'badini'
+              ? 'نەخێر، ئەز رازی نینم'
+              : proposalDialect === 'hawrami'
+              ? 'نا، رازی نینا'
+              : 'نەخێر، پێت ڕازی نیم'
+            : "No, I don't accept";
+        return (
+          <div className="fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md pointer-events-auto">
+            <div className="rounded-2xl bg-slate-900/95 border-2 border-rose-400 shadow-2xl p-4 backdrop-blur">
+              <div className="flex items-start gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center shrink-0">
+                  <Heart className="w-6 h-6 text-rose-400 fill-rose-400 animate-pulse" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-white truncate">
+                      {settings.language === 'ckb'
+                        ? hud.incomingProposal.nameCkb
+                        : hud.incomingProposal.nameEn}
+                    </span>
+                    <span className="text-xs font-bold text-amber-300 shrink-0">
+                      +{hud.incomingProposal.marayiGift} {settings.language === 'ckb' ? 'دینار' : 'IQD'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs sm:text-sm text-rose-100 leading-relaxed">
+                    {proposalText}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3.5 flex items-center gap-2.5">
+                <button
+                  onClick={() => engineRef.current?.acceptNpcProposal(hud.incomingProposal!.npcIndex)}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition-transform min-h-[42px]"
+                >
+                  <Heart className="w-4 h-4 fill-white shrink-0" />
+                  <span>{acceptText}</span>
+                </button>
+                <button
+                  onClick={() => engineRef.current?.declineNpcProposal(hud.incomingProposal!.npcIndex)}
+                  className="py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1 min-h-[42px]"
+                >
+                  <X className="w-4 h-4" />
+                  <span>{declineText}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
 
       {/* Interactive Full-Screen City Map with Tap GPS Pin */}
       {fullMapOpen ? (

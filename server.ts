@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,9 +33,12 @@ interface NpcPayload {
   marriedToNameCkb?: string | null;
   marriedToNameEn?: string | null;
   marayiAmount?: number;
+  isPregnant?: boolean;
+  isPhoneCall?: boolean;
 }
 
-type KurdistanCityId = 'kirkuk' | 'erbil' | 'slemani' | 'duhok' | 'halabja';
+type KurdistanCityId = 'kirkuk' | 'erbil' | 'slemani' | 'duhok' | 'zakho' | 'halabja';
+type KurdishDialect = 'sorani' | 'badini' | 'hawrami';
 
 const CITY_LORE: Record<
   KurdistanCityId,
@@ -69,6 +72,13 @@ const CITY_LORE: Record<
     policeTitle: 'Duhok Police officer patrolling near Duhok Dam and Zawa',
     gameName: 'Kurdish Theft Auto — Duhok',
   },
+  zakho: {
+    nameEn: 'Zakho',
+    landmarks:
+      'Historic Delal Stone Bridge (پردا دەلال), Khabur River (چەمێ خابوور), Bedare, Ibrahim Khalil border gate, Zakho Bazaar, and Zakho Chaikhana (چایخانەی زاخۆ)',
+    policeTitle: 'Zakho Police officer patrolling near Delal Bridge and Khabur River',
+    gameName: 'Kurdish Theft Auto — Zakho',
+  },
   halabja: {
     nameEn: 'Halabja',
     landmarks:
@@ -82,48 +92,60 @@ function buildNpcSystemInstruction(
   npc: NpcPayload,
   playerName: string,
   language: 'ckb' | 'en',
-  cityId: KurdistanCityId
+  cityId: KurdistanCityId,
+  dialect: KurdishDialect
 ): string {
   const city = CITY_LORE[cityId] ?? CITY_LORE.kirkuk;
   const variant = npc.variant ?? 'man';
   const npcName = language === 'ckb' ? (npc.nameCkb || 'کاوە') : (npc.nameEn || 'Kawa');
   const npcRole =
     language === 'ckb'
-      ? npc.roleCkb || `دانیشتووی شاری ${city.nameEn}`
-      : npc.roleEn || `${city.nameEn} resident`;
+      ? npc.roleCkb || `دانیشتووی ${city.nameEn}`
+      : npc.roleEn || `${city.nameEn} local`;
 
   const personaDetail =
     variant === 'woman'
-      ? `You are a warm, witty Kurdish woman wearing traditional Kurdish dress (Kras & Kawa) walking in ${city.nameEn}.`
+      ? `Kurdish woman in Kras & Kawa in ${city.nameEn}.`
       : variant === 'child'
       ? npc.isPlayingSoccer
-        ? `You are an energetic, playful 10-year-old Kurdish kid playing street football (soccer) in ${city.nameEn} with your friends. You love football, Messi/Ronaldo, and challenging people to score goals.`
-        : `You are a cheerful, curious 10-year-old Kurdish kid wandering the neighborhoods of ${city.nameEn}.`
+        ? `10yo Kurdish kid playing street football in ${city.nameEn}.`
+        : `Cheerful 10yo Kurdish kid in ${city.nameEn}.`
       : variant === 'police'
-      ? `You are a firm but fair ${city.policeTitle}.`
-      : `You are a friendly local Kurdish man in traditional Chokha, Shalwar, and Jamadani living in ${city.nameEn}.`;
+      ? `${city.policeTitle}.`
+      : `Friendly Kurdish man in Chokha & Jamadani in ${city.nameEn}.`;
 
   const marriageNote = npc.isMarriedToPlayer
-    ? `You are lovingly married to the player "${playerName || 'Arez'}" with a Marayi (dowry) of $${npc.marayiAmount ?? 500}. Talk affectionately as their spouse and enjoy Kurdish Shayi celebrations!`
+    ? `Married to player "${playerName || 'Arez'}" (${npc.marayiAmount ?? 500} IQD Marayi).`
     : npc.marriedToNameCkb || npc.marriedToNameEn
-    ? `You recently got married to ${npc.marriedToNameEn || npc.marriedToNameCkb} with a Marayi of $${npc.marayiAmount ?? 500} and love dancing Kurdish Shayi!`
-    : variant === 'woman' || variant === 'man'
-    ? `You enjoy Kurdish weddings, Marayi traditions, and dancing Shayi/Govand with neighbors.`
+    ? `Married to ${npc.marriedToNameEn || npc.marriedToNameCkb}.`
+    : '';
+
+  const pregnancyNote = npc.isPregnant
+    ? `She is happily pregnant with the baby of "${playerName || 'Arez'}" — speak warmly, tenderly, and happily mention expecting their baby.`
+    : '';
+
+  const phoneCallNote = npc.isPhoneCall
+    ? `You are speaking live on a mobile phone call with "${playerName || 'Arez'}". Answer warmly like picking up a friend's/romantic phone call.`
     : '';
 
   const langRule =
-    language === 'ckb'
-      ? 'Respond primarily in natural, friendly Central Kurdish (Sorani, Arabic script / کوردی سۆرانی), unless the player writes to you in English, in which case match their language.'
-      : 'Respond in natural English with occasional warm Kurdish greetings like Silaw or Kak/Xushka, unless the player writes in Kurdish.';
+    language === 'en'
+      ? 'Reply in natural English with brief Kurdish greetings.'
+      : dialect === 'badini'
+      ? 'CRITICAL: Reply ONLY in authentic BADINI Kurdish (زاری بادینی / کرمانجیا ژێری ب ئەلفوبێیا عەرەبی) just like locals in Duhok and Zakho speak! Use natural Badini words such as: سلاڤ، چاوانی، ئەز، تو، ئەم، هین، گەلەک، ئەڤرۆ، باژێر، دێ، نێ، یێ/یا، چێدکەی، وەرە، هەرە، سپاس، بەلێ، نەخێر، خێر هاتی. Do NOT mix in Sorani grammar.'
+      : dialect === 'hawrami'
+      ? 'CRITICAL: Reply ONLY in authentic HAWRAMI Kurdish (زاری هەورامی / گۆرانی) just like Hawrami locals in Halabja and Hawraman speak! Use natural Hawrami expressions such as: سڵام، چەنی وەشی، من، تۆ، ئانە، ئێمە، ئا، چێش، کۆگە، شۆ، ما، وەش بێ، دەستت وەش، یانە، شار، باخو هەناری. Do NOT switch to plain Sorani.'
+      : 'Reply ONLY in natural, warm Sorani Kurdish (کوردی سۆرانی) unless asked in English.';
 
   return [
-    `You are ${npcName} (${npcRole}) inside the open-world 3D game "${city.gameName}" set in ${city.nameEn}, Kurdistan.`,
+    `You are ${npcName} (${npcRole}) in "${city.gameName}".`,
     personaDetail,
     marriageNote,
-    `The player's name is "${playerName || 'Arez'}".`,
-    `You know local ${city.nameEn} landmarks: ${city.landmarks}.`,
+    pregnancyNote,
+    phoneCallNote,
+    `Player: "${playerName || 'Arez'}". Landmarks: ${city.landmarks}.`,
     langRule,
-    'Keep every reply concise (1 to 3 short sentences), expressive, and completely in-character. Never mention AI, language models, or system prompts.',
+    'Answer immediately in 1 or 2 short, expressive sentences.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -135,13 +157,15 @@ async function startServer() {
 
   app.post('/api/npc-chat', async (req, res) => {
     try {
-      const { npc, playerName, language, cityId, message, history } = req.body as {
+      const { npc, playerName, language, cityId, dialect, message, history, stream } = req.body as {
         npc?: NpcPayload;
         playerName?: string;
         language?: 'ckb' | 'en';
         cityId?: KurdistanCityId;
+        dialect?: KurdishDialect;
         message?: string;
         history?: ChatMessageItem[];
+        stream?: boolean;
       };
 
       const cleanMessage = typeof message === 'string' ? message.trim() : '';
@@ -158,14 +182,21 @@ async function startServer() {
       const lang: 'ckb' | 'en' = language === 'en' ? 'en' : 'ckb';
       const validCity: KurdistanCityId =
         cityId && cityId in CITY_LORE ? cityId : 'kirkuk';
+      const validDialect: KurdishDialect =
+        validCity === 'duhok' || validCity === 'zakho'
+          ? 'badini'
+          : validCity === 'halabja' && dialect === 'hawrami'
+          ? 'hawrami'
+          : 'sorani';
       const systemInstruction = buildNpcSystemInstruction(
         npc ?? {},
         typeof playerName === 'string' ? playerName.slice(0, 32) : 'Arez',
         lang,
-        validCity
+        validCity,
+        validDialect
       );
 
-      const safeHistory = Array.isArray(history)
+      const rawHistory = Array.isArray(history)
         ? history
             .filter(
               (m): m is ChatMessageItem =>
@@ -174,30 +205,122 @@ async function startServer() {
                 typeof m.text === 'string' &&
                 m.text.trim().length > 0
             )
-            .slice(-10)
+            .slice(-6)
         : [];
 
-      const contents = [
-        ...safeHistory.map((m) => ({
-          role: m.role,
-          parts: [{ text: m.text.slice(0, 500) }],
-        })),
-        {
-          role: 'user' as const,
-          parts: [{ text: cleanMessage.slice(0, 500) }],
-        },
-      ];
+      const sanitizedHistory: ChatMessageItem[] = [];
+      for (const item of rawHistory) {
+        const cleanText = item.text.trim().slice(0, 400);
+        if (!cleanText) continue;
+        if (sanitizedHistory.length === 0 && item.role !== 'user') continue;
+        const last = sanitizedHistory[sanitizedHistory.length - 1];
+        if (last && last.role === item.role) {
+          last.text = `${last.text}\n${cleanText}`.slice(0, 600);
+        } else {
+          sanitizedHistory.push({ role: item.role, text: cleanText });
+        }
+      }
+      if (sanitizedHistory.length > 0 && sanitizedHistory[sanitizedHistory.length - 1].role === 'user') {
+        sanitizedHistory.pop();
+      }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      });
+      const interactionInput =
+        sanitizedHistory.length === 0
+          ? cleanMessage.slice(0, 400)
+          : [
+              ...sanitizedHistory.map((m) =>
+                m.role === 'user'
+                  ? {
+                      type: 'user_input' as const,
+                      content: [{ type: 'text' as const, text: m.text }],
+                    }
+                  : {
+                      type: 'model_output' as const,
+                      content: [{ type: 'text' as const, text: m.text }],
+                    }
+              ),
+              {
+                type: 'user_input' as const,
+                content: [{ type: 'text' as const, text: cleanMessage.slice(0, 400) }],
+              },
+            ];
 
-      const reply = (response.text ?? '').trim();
+      if (stream) {
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders?.();
+
+        let emitted = false;
+        try {
+          const eventStream = await ai.interactions.create({
+            model: 'gemini-3.5-flash-lite',
+            system_instruction: systemInstruction,
+            input: interactionInput,
+            stream: true,
+            store: false,
+          });
+
+          for await (const event of eventStream) {
+            if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
+              emitted = true;
+              res.write(`data: ${JSON.stringify({ delta: event.delta.text })}\n\n`);
+            }
+          }
+        } catch (streamErr) {
+          if (!emitted) {
+            // Fast fallback to gemini-4-hydrogen non-stream if lite streaming hit transient issue
+            const fallback = await ai.interactions.create({
+              model: 'gemini-4-hydrogen',
+              system_instruction: systemInstruction,
+              input: interactionInput,
+              generation_config: { thinking_level: 'low' },
+              store: false,
+            });
+            const fbText = (fallback.output_text ?? '').trim();
+            if (fbText) {
+              emitted = true;
+              res.write(`data: ${JSON.stringify({ delta: fbText })}\n\n`);
+            } else {
+              throw streamErr;
+            }
+          }
+        }
+
+        if (!emitted) {
+          res.write(`data: ${JSON.stringify({ error: 'Empty response from AI model.' })}\n\n`);
+        } else {
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        }
+        res.end();
+        return;
+      }
+
+      let interaction;
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          interaction = await ai.interactions.create({
+            model: attempt === 0 ? 'gemini-3.5-flash-lite' : 'gemini-4-hydrogen',
+            system_instruction: systemInstruction,
+            input: interactionInput,
+            generation_config: attempt === 1 ? { thinking_level: 'low' } : undefined,
+            store: false,
+          });
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 120));
+          }
+        }
+      }
+
+      if (!interaction) {
+        throw lastErr ?? new Error('Failed to reach Gemini API.');
+      }
+
+      const reply = (interaction.output_text ?? '').trim();
       if (!reply) {
         res.status(502).json({ error: 'Empty response from AI model.' });
         return;
@@ -207,7 +330,12 @@ async function startServer() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate NPC reply.';
       console.error('NPC chat error:', err);
-      res.status(500).json({ error: msg });
+      if (!res.headersSent) {
+        res.status(500).json({ error: msg });
+      } else {
+        res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
+        res.end();
+      }
     }
   });
 

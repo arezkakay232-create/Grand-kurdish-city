@@ -160,13 +160,21 @@ export function PauseSettingsModal({
                 </div>
               </div>
 
-              {/* FPS 30 / 60 */}
+              {/* FPS 20 / 30 / 60 */}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-slate-300 font-semibold">{t.fpsMode}</span>
                 <div className="flex gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
                   <button
+                    onClick={() => patch({ fpsLimit: 20 })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold font-display ${
+                      settings.fpsLimit === 20 ? 'bg-emerald-400 text-slate-950' : 'text-slate-300'
+                    }`}
+                  >
+                    20 FPS
+                  </button>
+                  <button
                     onClick={() => patch({ fpsLimit: 30 })}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold font-display ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold font-display ${
                       settings.fpsLimit === 30 ? 'bg-sky-400 text-slate-950' : 'text-slate-300'
                     }`}
                   >
@@ -174,7 +182,7 @@ export function PauseSettingsModal({
                   </button>
                   <button
                     onClick={() => patch({ fpsLimit: 60 })}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold font-display ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold font-display ${
                       settings.fpsLimit === 60 ? 'bg-sky-400 text-slate-950' : 'text-slate-300'
                     }`}
                   >
@@ -301,7 +309,7 @@ export function PauseSettingsModal({
                       </div>
                       {slot ? (
                         <div className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                          ${slot.cash} · {slot.savedAt}
+                          {slot.cash.toLocaleString()} {settings.language === 'ckb' ? 'دینار' : 'IQD'} · {slot.savedAt}
                         </div>
                       ) : (
                         <div className="text-xs text-slate-500 mt-0.5">{t.emptySlot}</div>

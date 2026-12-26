@@ -5,6 +5,8 @@ class SoundManager {
   private engineGain: GainNode | null = null;
   private sirenOsc: OscillatorNode | null = null;
   private sirenGain: GainNode | null = null;
+  private ambSirenOsc: OscillatorNode | null = null;
+  private ambSirenGain: GainNode | null = null;
   private rainNoiseNode: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
   private lastStepTime = 0;
@@ -16,6 +18,7 @@ class SoundManager {
     if (!enabled) {
       this.stopEngine();
       this.stopSiren();
+      this.stopAmbulanceSiren();
       this.stopRain();
     }
   }
@@ -103,6 +106,44 @@ class SoundManager {
       osc.connect(gain).connect(ctx.destination);
       osc.start(now + i * 0.075);
       osc.stop(now + i * 0.075 + 0.4);
+    });
+  }
+
+  playRomanticChime() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      gain.gain.setValueAtTime(0.09, now + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.45);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + i * 0.11);
+      osc.stop(now + i * 0.11 + 0.46);
+    });
+  }
+
+  playSadSob() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Soft descending sigh/whimper notes
+    [392, 349.23, 293.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.88, now + i * 0.16 + 0.18);
+      gain.gain.setValueAtTime(0.001, now + i * 0.16);
+      gain.gain.linearRampToValueAtTime(0.065, now + i * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.23);
     });
   }
 
@@ -216,6 +257,114 @@ class SoundManager {
     osc.stop(now + 0.06);
   }
 
+  playSip() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.22);
+    filter.type = 'bandpass';
+    filter.frequency.value = 650;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(filter).connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  playEat() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.09);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1150;
+    filter.Q.value = 1.4;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    noise.connect(filter).connect(gain).connect(ctx.destination);
+    noise.start(now);
+  }
+
+  playSnip() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Double metallic scissor blade snip
+    [0, 0.085].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 0 ? 2200 : 2550, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(920, now + offset + 0.045);
+      gain.gain.setValueAtTime(0.09, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.055);
+    });
+  }
+
+  playShutter() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Mechanical click + crisp camera shutter burst
+    const osc = ctx.createOscillator();
+    const oscGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1450, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+    oscGain.gain.setValueAtTime(0.14, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(oscGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+
+    const osc2 = ctx.createOscillator();
+    const osc2Gain = ctx.createGain();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(1850, now + 0.06);
+    osc2.frequency.exponentialRampToValueAtTime(720, now + 0.11);
+    osc2Gain.gain.setValueAtTime(0.11, now + 0.06);
+    osc2Gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc2.connect(osc2Gain).connect(ctx.destination);
+    osc2.start(now + 0.06);
+    osc2.stop(now + 0.125);
+  }
+
+  playPhoneRing() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.24].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(offset === 0 ? 440 : 480, now + offset);
+      gain.gain.setValueAtTime(0.08, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.19);
+    });
+  }
+
   updateEngine(active: boolean, speedRatio: number, isMoto: boolean) {
     if (!active || !this.enabled) {
       this.stopEngine();
@@ -286,6 +435,41 @@ class SoundManager {
     if (this.sirenGain) {
       this.sirenGain.disconnect();
       this.sirenGain = null;
+    }
+  }
+
+  updateAmbulanceSiren(active: boolean, timeSec: number) {
+    if (!active || !this.enabled) {
+      this.stopAmbulanceSiren();
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (!this.ambSirenOsc || !this.ambSirenGain) {
+      this.ambSirenOsc = ctx.createOscillator();
+      this.ambSirenGain = ctx.createGain();
+      this.ambSirenOsc.type = 'triangle';
+      this.ambSirenGain.gain.value = 0.04;
+      this.ambSirenOsc.connect(this.ambSirenGain).connect(ctx.destination);
+      this.ambSirenOsc.start();
+    }
+    const hi = Math.floor(timeSec * 2.1) % 2 === 0;
+    this.ambSirenOsc.frequency.setTargetAtTime(hi ? 670 : 500, ctx.currentTime, 0.03);
+  }
+
+  stopAmbulanceSiren() {
+    if (this.ambSirenOsc) {
+      try {
+        this.ambSirenOsc.stop();
+        this.ambSirenOsc.disconnect();
+      } catch {
+        // ignore
+      }
+      this.ambSirenOsc = null;
+    }
+    if (this.ambSirenGain) {
+      this.ambSirenGain.disconnect();
+      this.ambSirenGain = null;
     }
   }
 

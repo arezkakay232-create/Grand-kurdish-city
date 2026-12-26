@@ -86,6 +86,14 @@ export const HOUSE_INTERIOR = {
   exitZ: 4.7,
 };
 
+export const HOSPITAL_INTERIOR = {
+  x: 260,
+  y: 0.14,
+  z: -34,
+  halfW: 6.2,
+  halfD: 5.0,
+};
+
 export interface WorldData {
   cityId: KurdistanCityId;
   worldGroup: THREE.Group;
@@ -102,14 +110,19 @@ export interface WorldData {
   roadLanes: number[];
   buildingWindowMats: THREE.MeshStandardMaterial[];
   streetLampBulbMat: THREE.MeshStandardMaterial;
+  streetLampPoolMat: THREE.MeshBasicMaterial;
   roadMat: THREE.MeshStandardMaterial;
   hoopPos: THREE.Vector3;
   waterMesh: THREE.Mesh;
   citadelPos: { x: number; z: number };
   teahousePos: { x: number; z: number };
+  hospitalPos: { x: number; z: number };
   babaGurgurPos: { x: number; z: number };
   babaFlameMesh: THREE.Mesh;
+  homeCradleGroup: THREE.Group;
+  houseBedBlanket: THREE.Mesh;
   soccerPitches: SoccerPitch[];
+  atms: Array<{ x: number; z: number; radius: number }>;
 }
 
 const ROAD_CENTERS = [-120, -60, 0, 60, 120];
@@ -136,90 +149,114 @@ export function buildCityWorld(
   const cashPickups: CashPickup[] = [];
   const buildingWindowMats: THREE.MeshStandardMaterial[] = [];
   const soccerPitches: SoccerPitch[] = [];
+  const atms: Array<{ x: number; z: number; radius: number }> = [];
 
   // 1. Vast Outer Terrain (prevents empty void) + Coastal Sea on +Z side
   const groundGeo = new THREE.PlaneGeometry(820, 820);
   const groundMat = new THREE.MeshStandardMaterial({
     map: textures.grass,
-    roughness: 0.92,
+    bumpMap: textures.grassBump,
+    bumpScale: 0.16,
+    roughness: 0.96,
     metalness: 0.0,
   });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.04;
+  ground.position.y = -0.12;
   ground.receiveShadow = enableShadows;
   worldGroup.add(ground);
 
-  // Shimmering Ocean Coast along South edge (z > 168)
+  // Shimmering Mediterranean-toned Ocean Coast along South edge (z > 168)
   const waterMat = new THREE.MeshStandardMaterial({
-    color: '#0ea5e9',
-    roughness: 0.18,
-    metalness: 0.45,
+    color: '#0c4a6e',
+    bumpMap: textures.waterBump,
+    bumpScale: 0.22,
+    roughness: 0.14,
+    metalness: 0.62,
+    envMapIntensity: 1.35,
   });
   const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(820, 260), waterMat);
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.set(0, -0.01, 295);
   worldGroup.add(waterMesh);
 
-  // Sandy beach strip
-  const beachMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.9 });
+  // Natural coastal dune sand strip
+  const beachMat = new THREE.MeshStandardMaterial({
+    color: '#cfbc99',
+    bumpMap: textures.asphaltBump,
+    bumpScale: 0.04,
+    roughness: 0.95,
+  });
   const beach = new THREE.Mesh(new THREE.BoxGeometry(520, 0.08, 22), beachMat);
   beach.position.set(0, 0.0, 158);
   beach.receiveShadow = true;
   worldGroup.add(beach);
 
   // Natural perimeter rolling hills / Zagros peaks on West, North, East horizon
-  const hillHeightMult = cityId === 'slemani' || cityId === 'duhok' ? 1.6 : cityId === 'halabja' ? 1.35 : 1.0;
-  const hillMat = new THREE.MeshStandardMaterial({ color: cityDef.hillColor, roughness: 0.9 });
-  const hillRockMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
+  const hillHeightMult = cityId === 'slemani' || cityId === 'duhok' || cityId === 'zakho' ? 1.55 : cityId === 'halabja' ? 1.35 : 1.0;
+  const hillMat = new THREE.MeshStandardMaterial({
+    color: cityDef.hillColor,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.18,
+    roughness: 0.94,
+  });
+  const hillRockMat = new THREE.MeshStandardMaterial({
+    color: '#5a6470',
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.24,
+    roughness: 0.9,
+  });
   const hillPlacements: Array<[number, number, number, number]> = [
     [-210, -210, 48, 22],
     [-110, -230, 55, 28],
     [0, -240, 62, 32],
     [115, -225, 50, 24],
-    [220, -200, 56, 26],
+    [350, -205, 56, 26],
     [-235, -90, 52, 26],
     [-240, 30, 58, 28],
     [-225, 130, 44, 20],
-    [235, -80, 52, 24],
-    [240, 40, 56, 28],
-    [225, 135, 42, 18],
+    [360, -105, 52, 24],
+    [365, 35, 56, 28],
+    [350, 140, 42, 18],
   ];
   for (const [hx, hz, rad, baseH] of hillPlacements) {
     const hh = baseH * hillHeightMult;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(rad, hh, 7), hillMat);
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(rad, hh, 8), hillMat);
     hill.position.set(hx, hh * 0.42, hz);
     hill.rotation.y = hx * 0.1;
     worldGroup.add(hill);
-    if (Math.abs(hx) > 200) {
+    if (hx < -200 || hx > 300) {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * 0.22, 0), hillRockMat);
-      rock.position.set(hx * 0.86, 2.2, hz * 0.86);
+      rock.position.set(hx * 0.9, 2.2, hz * 0.86);
       worldGroup.add(rock);
     }
   }
 
-  // 2. City Asphalt Base Slab & Road Grid
+  // 2. City Asphalt Base Slab & Road Grid with PBR Bump + Roughness Wear Maps
   const roadMat = new THREE.MeshStandardMaterial({
     map: textures.asphalt,
-    roughness: 0.82,
-    metalness: 0.05,
+    bumpMap: textures.asphaltBump,
+    bumpScale: 0.08,
+    roughnessMap: textures.asphaltRough,
+    roughness: 0.92,
+    metalness: 0.06,
   });
   const cityAsphalt = new THREE.Mesh(new THREE.BoxGeometry(310, 0.06, 310), roadMat);
   cityAsphalt.position.set(0, 0.01, 0);
   cityAsphalt.receiveShadow = enableShadows;
   worldGroup.add(cityAsphalt);
 
-  // Dashed lane lines along each road
+  // Weathered painted road lines along each road
   const lineMat = new THREE.MeshStandardMaterial({
-    color: '#facc15',
-    roughness: 0.6,
+    color: '#d9a416',
+    roughness: 0.72,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
   const whiteLineMat = new THREE.MeshStandardMaterial({
-    color: '#f8fafc',
-    roughness: 0.6,
+    color: '#e2e8f0',
+    roughness: 0.72,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -261,7 +298,9 @@ export function buildCityWorld(
   const blockCenters = [-90, -30, 30, 90];
   const sidewalkMat = new THREE.MeshStandardMaterial({
     map: textures.sidewalk,
-    roughness: 0.85,
+    bumpMap: textures.sidewalkBump,
+    bumpScale: 0.06,
+    roughness: 0.88,
   });
 
   const addBuildingCollider = (cx: number, cz: number, w: number, d: number, h: number) => {
@@ -324,12 +363,13 @@ export function buildCityWorld(
     // Main Curtain-Wall or Apartment Travertine Facade
     const winMat = new THREE.MeshStandardMaterial({
       map: kind === 'apartment' ? textures.apartmentFacade : textures.buildingWindows,
-      color: kind === 'apartment' ? '#f8fafc' : accentColor,
-      emissive: '#fde047',
+      color: kind === 'apartment' ? '#f5f2eb' : accentColor,
+      emissive: '#fcd34d',
       emissiveMap: kind === 'apartment' ? textures.apartmentFacade : textures.buildingWindows,
-      emissiveIntensity: 0.08,
-      roughness: kind === 'apartment' ? 0.55 : 0.3,
-      metalness: kind === 'apartment' ? 0.08 : 0.35,
+      emissiveIntensity: 0.06,
+      roughness: kind === 'apartment' ? 0.52 : 0.24,
+      metalness: kind === 'apartment' ? 0.1 : 0.45,
+      envMapIntensity: kind === 'apartment' ? 0.9 : 1.32,
     });
     buildingWindowMats.push(winMat);
 
@@ -434,16 +474,25 @@ export function buildCityWorld(
 
     const wallMat = new THREE.MeshStandardMaterial({
       map: textures.houseWall,
+      bumpMap: textures.stoneBump,
+      bumpScale: 0.06,
       color: wallColor,
-      roughness: 0.78,
+      roughness: 0.82,
     });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 });
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.35 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: '#8f96a0',
+      bumpMap: textures.stoneBump,
+      bumpScale: 0.08,
+      roughness: 0.9,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#f1ede6', roughness: 0.5 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#1b222e', roughness: 0.32, metalness: 0.42 });
     const roofMat = new THREE.MeshStandardMaterial({
       map: textures.roofTile,
+      bumpMap: textures.stoneBump,
+      bumpScale: 0.08,
       color: roofColor,
-      roughness: 0.62,
+      roughness: 0.68,
     });
 
     // 1. Stone Foundation Plinth
@@ -587,48 +636,162 @@ export function buildCityWorld(
     const g = new THREE.Group();
     g.position.set(cx, 0.14, cz);
 
+    const bodyW = shopType === 'police_station' ? 13.5 : shopType === 'bank' ? 12.6 : 11;
+    const bodyH = shopType === 'police_station' ? 6.8 : shopType === 'bank' ? 7.2 : 6.4;
+    const bodyD = shopType === 'police_station' ? 10.4 : shopType === 'bank' ? 10.0 : 10;
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(11, 6.4, 10),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
+      new THREE.BoxGeometry(bodyW, bodyH, bodyD),
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: shopType === 'salon' ? 0.38 : shopType === 'bank' ? 0.42 : 0.65,
+      })
     );
-    body.position.y = 3.2;
+    body.position.y = bodyH * 0.5;
     body.castShadow = enableShadows;
     body.receiveShadow = true;
     g.add(body);
 
     const signDir = doorOffsetZ > 0 ? 1 : -1;
     const awning = new THREE.Mesh(
-      new THREE.BoxGeometry(9.6, 0.6, 2.4),
-      new THREE.MeshStandardMaterial({ color: signColor, roughness: 0.4 })
+      new THREE.BoxGeometry(bodyW - 1.2, 0.6, 2.4),
+      new THREE.MeshStandardMaterial({ color: signColor, roughness: 0.38 })
     );
-    awning.position.set(0, 4.2, signDir * 6.0);
+    awning.position.set(0, 4.2, signDir * (bodyD * 0.5 + 1.0));
     g.add(awning);
 
     const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(7.5, 1.5, 0.5),
+      new THREE.BoxGeometry(8.2, 1.5, 0.5),
       new THREE.MeshStandardMaterial({
         color: signColor,
         emissive: signColor,
-        emissiveIntensity: 0.45,
+        emissiveIntensity: 0.52,
         roughness: 0.25,
       })
     );
-    signBoard.position.set(0, 6.0, signDir * 5.2);
+    signBoard.position.set(0, bodyH - 0.3, signDir * (bodyD * 0.5 + 0.2));
     g.add(signBoard);
 
     const glassFront = new THREE.Mesh(
-      new THREE.BoxGeometry(7.2, 3.2, 0.25),
-      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1, metalness: 0.8 })
+      new THREE.BoxGeometry(7.6, 3.2, 0.25),
+      new THREE.MeshStandardMaterial({
+        color: shopType === 'salon' ? '#fdf2f8' : '#0f172a',
+        emissive: shopType === 'salon' ? '#f472b6' : '#38bdf8',
+        emissiveIntensity: shopType === 'salon' ? 0.18 : 0.08,
+        roughness: 0.1,
+        metalness: 0.78,
+      })
     );
-    glassFront.position.set(0, 1.8, signDir * 5.05);
+    glassFront.position.set(0, 1.8, signDir * (bodyD * 0.5 + 0.05));
     g.add(glassFront);
 
+    if (shopType === 'barber') {
+      // Classic Red-White-Blue Barbershop Pole outside the entrance!
+      for (const sideX of [-4.6, 4.6]) {
+        const poleCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 2.2, 12),
+          new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#e2e8f0', emissiveIntensity: 0.25 })
+        );
+        poleCap.position.set(sideX, 2.1, signDir * 5.35);
+        const redStripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.26, 0.55, 12),
+          new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 0.45 })
+        );
+        redStripe.position.set(sideX, 2.6, signDir * 5.35);
+        const blueStripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.26, 0.55, 12),
+          new THREE.MeshStandardMaterial({ color: '#2563eb', emissive: '#3b82f6', emissiveIntensity: 0.45 })
+        );
+        blueStripe.position.set(sideX, 1.6, signDir * 5.35);
+        g.add(poleCap, redStripe, blueStripe);
+      }
+    } else if (shopType === 'salon') {
+      // Glamorous Gold Vanity Mirror Arch + Twin Pink Flower Columns
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.85, roughness: 0.22 });
+      const crownRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.14, 8, 22), goldMat);
+      crownRing.position.set(0, bodyH + 1.15, signDir * 3.8);
+      const heartGem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.45, 0),
+        new THREE.MeshStandardMaterial({ color: '#f43f5e', emissive: '#ec4899', emissiveIntensity: 0.9 })
+      );
+      heartGem.position.set(0, bodyH + 1.15, signDir * 3.8);
+      g.add(crownRing, heartGem);
+      for (const sideX of [-4.6, 4.6]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.8, 10), goldMat);
+        col.position.set(sideX, 1.9, signDir * 5.4);
+        const globe = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 10, 10),
+          new THREE.MeshStandardMaterial({ color: '#fbcfe8', emissive: '#f472b6', emissiveIntensity: 0.9 })
+        );
+        globe.position.set(sideX, 3.95, signDir * 5.4);
+        g.add(col, globe);
+      }
+    } else if (shopType === 'police_station') {
+      // Police Precinct: Twin Flashing Rooftop Siren Domes + Shield Badge + Columns
+      const pillarMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.45 });
+      for (const sideX of [-5.2, 5.2]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 4.2, 10), pillarMat);
+        col.position.set(sideX, 2.1, signDir * (bodyD * 0.5 + 0.9));
+        g.add(col);
+      }
+      const badge = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.85, 0),
+        new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.45, metalness: 0.85 })
+      );
+      badge.scale.set(1, 1.25, 0.35);
+      badge.position.set(0, bodyH + 1.35, signDir * 4.5);
+      const redBeacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.52, 0.65, 12),
+        new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 1.5 })
+      );
+      redBeacon.position.set(-2.6, bodyH + 0.35, signDir * 3.6);
+      const blueBeacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.52, 0.65, 12),
+        new THREE.MeshStandardMaterial({ color: '#3b82f6', emissive: '#3b82f6', emissiveIntensity: 1.5 })
+      );
+      blueBeacon.position.set(2.6, bodyH + 0.35, signDir * 3.6);
+      g.add(badge, redBeacon, blueBeacon);
+    } else if (shopType === 'bank') {
+      // Grand Kurdistan Central Bank: 4 Marble Columns, Golden Roof Pediment & Glowing Diamond Vault Emblem
+      const marbleMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.32 });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#fbbf24',
+        emissive: '#d97706',
+        emissiveIntensity: 0.32,
+        metalness: 0.82,
+        roughness: 0.22,
+      });
+      const emeraldMat = new THREE.MeshStandardMaterial({
+        color: '#10b981',
+        emissive: '#059669',
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+      });
+      for (const colX of [-4.8, -1.7, 1.7, 4.8]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, bodyH - 1.1, 12), marbleMat);
+        col.position.set(colX, (bodyH - 1.1) * 0.5, signDir * (bodyD * 0.5 + 0.95));
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.36, 1.05), goldMat);
+        base.position.set(colX, 0.18, signDir * (bodyD * 0.5 + 0.95));
+        g.add(col, base);
+      }
+      const frieze = new THREE.Mesh(new THREE.BoxGeometry(bodyW + 0.9, 0.65, 2.2), marbleMat);
+      frieze.position.set(0, bodyH - 0.85, signDir * (bodyD * 0.5 + 0.6));
+      const pediment = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.1, 4), goldMat);
+      pediment.rotation.y = Math.PI * 0.25;
+      pediment.scale.set(1.55, 1, 0.55);
+      pediment.position.set(0, bodyH + 1.0, signDir * (bodyD * 0.5 - 0.2));
+      const vaultGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), emeraldMat);
+      vaultGem.position.set(0, bodyH + 1.35, signDir * (bodyD * 0.5 + 0.9));
+      const steps = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 1.6, 0.26, 2.2), marbleMat);
+      steps.position.set(0, 0.13, signDir * (bodyD * 0.5 + 1.35));
+      g.add(frieze, pediment, vaultGem, steps);
+    }
+
     worldGroup.add(g);
-    addBuildingCollider(cx, cz, 11.2, 10.2, 7.0);
+    addBuildingCollider(cx, cz, bodyW + 0.3, bodyD + 0.3, bodyH + 0.8);
 
     // Interactive Glowing Trigger Ring outside shop door
     const trigX = cx;
-    const trigZ = cz + signDir * 8.2;
+    const trigZ = cz + signDir * (bodyD * 0.5 + 3.2);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.5, 2.1, 24),
       new THREE.MeshBasicMaterial({ color: signColor, side: THREE.DoubleSide })
@@ -745,26 +908,30 @@ export function buildCityWorld(
         spawnTower(bx - 10, bz - 10, 14, 14, 24, '#d97706');
         spawnBench(bx + 10, bz - 12, 0);
       } else if (bx === -30 && bz === 30) {
-        // Downtown South-West: Gadget Shop + Kurdish Tailor Clothes Shop
+        // Downtown South-West: Gadget Shop + Kurdish Tailor Clothes Shop + Barbershop
         spawnShop(bx + 10, bz - 10, 'gadgets', '#312e81', '#a855f7', -1);
         spawnShop(bx - 10, bz - 10, 'clothes', '#be185d', '#f472b6', -1);
+        spawnShop(bx - 10, bz + 10, 'barber', '#0f172a', '#38bdf8', 1);
         spawnTower(bx + 8, bz + 10, 13, 12, 18, '#f59e0b');
       } else if (bx === 30 && bz === 30) {
-        // Downtown South-East: Towers & Gun Shop
+        // Downtown South-East: Towers, Gun Shop & Kurdistan Central Bank!
         spawnTower(bx - 10, bz - 10, 15, 14, 30, '#f59e0b');
         spawnTower(bx + 10, bz + 8, 14, 14, 22, '#f43f5e');
         spawnShop(bx + 10, bz - 10, 'weapons', '#1e293b', '#ef4444', -1);
+        spawnShop(bx - 10, bz + 10, 'bank', '#064e3b', '#fbbf24', 1);
       } else if (bx === 30 && bz === -90) {
         // City Primary Kurdistan Landmark at (30, -90)
         const citGroup = new THREE.Group();
         citGroup.position.set(bx, 0.14, bz);
         const stoneMat = new THREE.MeshStandardMaterial({
           map: textures.citadelStone,
-          color: cityId === 'erbil' ? '#f5d0a9' : cityId === 'duhok' ? '#cbd5e1' : cityId === 'halabja' ? '#f8fafc' : '#ffffff',
-          roughness: 0.85,
+          bumpMap: textures.stoneBump,
+          bumpScale: 0.12,
+          color: cityId === 'erbil' ? '#f5d0a9' : cityId === 'duhok' || cityId === 'zakho' ? '#cbd5e1' : cityId === 'halabja' ? '#f8fafc' : '#f5efe6',
+          roughness: 0.88,
         });
         const darkStoneMat = new THREE.MeshStandardMaterial({
-          color: cityId === 'erbil' ? '#9a3412' : cityId === 'duhok' ? '#475569' : cityId === 'halabja' ? '#0f766e' : '#92400e',
+          color: cityId === 'erbil' ? '#9a3412' : cityId === 'duhok' || cityId === 'zakho' ? '#475569' : cityId === 'halabja' ? '#0f766e' : '#92400e',
           roughness: 0.9,
         });
 
@@ -864,34 +1031,35 @@ export function buildCityWorld(
 
         worldGroup.add(citGroup);
         addBuildingCollider(bx, bz, 34, 34, 14);
+      } else if (bx === -30 && bz === -90) {
+        // Civic North Block: Police Station (بنکەی پۆلیس) + Girls Beauty & Makeup Salon (ساڵۆنی کچان)
+        spawnShop(bx - 10, bz + 10, 'salon', '#fdf2f8', '#ec4899', 1);
+        spawnShop(bx + 10, bz + 10, 'police_station', '#1e293b', '#3b82f6', 1);
+        spawnTower(bx, bz - 11, 22, 12, 22, '#64748b', 'apartment');
+        spawnBench(bx - 10, bz - 1, 0);
       } else if (isDowntown) {
         spawnTower(bx, bz, 16, 16, 28, cityDef.accentHex, 'skyscraper');
-      } else if (isResidential) {
-        if (bx === -90 && bz === -30) {
-          // Residential Apartment Complex (شوقە)
-          spawnTower(bx - 10, bz - 10, 14, 12, 19, '#e2e8f0', 'apartment');
-          spawnTower(bx + 10, bz + 8, 14, 12, 22, '#cbd5e1', 'apartment');
-          spawnHouse(bx + 10, bz - 10, '#dbeafe', '#2563eb', 0);
-        } else {
-          spawnHouse(bx - 10, bz - 10, '#fef3c7', '#dc2626', 0);
-          spawnHouse(bx + 10, bz - 10, '#dbeafe', '#2563eb', 0);
-          spawnHouse(bx - 10, bz + 10, '#dcfce7', '#ea580c', Math.PI);
-          spawnHouse(bx + 10, bz + 10, '#fce7f3', '#7c3aed', Math.PI);
-        }
+      } else if (bx === -90 && bz === -30) {
+        // West Residential Apartment Complex + Buyable Shorja Homes (placed via CITY_HOUSES)
+        spawnTower(bx - 9, bz + 10, 14, 12, 20, '#e2e8f0', 'apartment');
+        spawnTower(bx + 10, bz + 10, 14, 12, 22, '#cbd5e1', 'apartment');
+      } else if (bx === 90 && bz === -30) {
+        // East Park Quarter + Buyable Iskan Villas (placed via CITY_HOUSES)
+        spawnTower(bx + 13, bz, 12, 18, 21, '#34d399', 'apartment');
+      } else if (isResidential || (bx === -90 && bz === -90) || (bx === -30 && bz === 90) || (bx === 90 && bz === -90)) {
+        // Houses on these blocks are built dynamically from CITY_HOUSES (25 buyable homes!)
       } else if (isSportsOrDocks) {
         // City Secondary Landmark at (90, 30)!
         if (bx === 90 && bz === 30) {
           const bgGroup = new THREE.Group();
           bgGroup.position.set(bx, 0.14, bz);
           if (cityId === 'erbil') {
-            // Choli / Mudhafariya Minaret Tower
             const base = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5.2, 5, 8), new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.85 }));
             base.position.y = 2.5;
             const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.8, 22, 8), new THREE.MeshStandardMaterial({ map: textures.citadelStone, color: '#fed7aa', roughness: 0.8 }));
             shaft.position.y = 14;
             bgGroup.add(base, shaft);
           } else if (cityId === 'slemani') {
-            // Chavi Land Giant Ferris Wheel
             const wheelMat = new THREE.MeshStandardMaterial({ color: '#0ea5e9', emissive: '#0284c7', emissiveIntensity: 0.4, metalness: 0.5 });
             const rim = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.45, 8, 24), wheelMat);
             rim.position.set(0, 11.5, 0);
@@ -903,14 +1071,32 @@ export function buildCityWorld(
             legR.rotation.z = 0.28;
             bgGroup.add(rim, legL, legR);
           } else if (cityId === 'duhok') {
-            // Duhok Dam Wall & Reservoir Basin
             const damWall = new THREE.Mesh(new THREE.BoxGeometry(24, 9.5, 4.2), new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 }));
             damWall.position.set(0, 4.75, 4);
             const basin = new THREE.Mesh(new THREE.BoxGeometry(24, 2.8, 16), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.15, metalness: 0.4 }));
             basin.position.set(0, 1.4, -6);
             bgGroup.add(damWall, basin);
+          } else if (cityId === 'zakho') {
+            // Historic Delal Stone Bridge over Khabur River
+            const stoneBridgeMat = new THREE.MeshStandardMaterial({
+              map: textures.citadelStone,
+              bumpMap: textures.stoneBump,
+              bumpScale: 0.12,
+              color: '#d9c6a3',
+              roughness: 0.88,
+            });
+            const khabur = new THREE.Mesh(new THREE.BoxGeometry(28, 0.7, 16), new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.16, metalness: 0.55 }));
+            khabur.position.set(0, 0.35, 0);
+            const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(24, 1.6, 4.6), stoneBridgeMat);
+            bridgeDeck.position.set(0, 6.2, 0);
+            const bridgeArch = new THREE.Mesh(new THREE.TorusGeometry(5.6, 1.35, 10, 20, Math.PI), stoneBridgeMat);
+            bridgeArch.position.set(0, 0.7, 0);
+            const pierL = new THREE.Mesh(new THREE.BoxGeometry(5.6, 6.2, 4.8), stoneBridgeMat);
+            pierL.position.set(-8.6, 3.1, 0);
+            const pierR = pierL.clone();
+            pierR.position.x = 8.6;
+            bgGroup.add(khabur, bridgeDeck, bridgeArch, pierL, pierR);
           } else if (cityId === 'halabja') {
-            // Halabja Pomegranate Orchard & Stone Fountain
             const fountain = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 1.4, 16), new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 }));
             fountain.position.y = 0.7;
             const waterPool = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 1.5, 16), new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.2 }));
@@ -925,7 +1111,6 @@ export function buildCityWorld(
               bgGroup.add(trunk, fruit);
             }
           } else {
-            // Kirkuk Baba Gurgur Eternal Flame Crater + Derrick
             const crater = new THREE.Mesh(
               new THREE.CylinderGeometry(7.5, 9.5, 1.4, 12),
               new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.9 })
@@ -940,6 +1125,84 @@ export function buildCityWorld(
           }
           worldGroup.add(bgGroup);
           addBuildingCollider(bx, bz, 14, 14, 3);
+        } else if (bx === 30 && bz === 90) {
+          // Kurdistan Central Emergency Hospital (نەخۆشخانەی فریاکەوتنی ناوەندی)
+          const hg = new THREE.Group();
+          hg.position.set(bx, 0.14, bz + 4);
+
+          const hWallMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.42 });
+          const hTrimMat = new THREE.MeshStandardMaterial({ color: '#0d9488', roughness: 0.35 });
+          const hGlassMat = new THREE.MeshStandardMaterial({
+            color: '#7dd3fc',
+            emissive: '#0284c7',
+            emissiveIntensity: 0.25,
+            roughness: 0.18,
+            metalness: 0.35,
+          });
+          buildingWindowMats.push(hGlassMat);
+          const redCrossMat = new THREE.MeshStandardMaterial({
+            color: '#dc2626',
+            emissive: '#ef4444',
+            emissiveIntensity: 0.85,
+            roughness: 0.25,
+          });
+
+          const mainWing = new THREE.Mesh(new THREE.BoxGeometry(22, 9.6, 13.5), hWallMat);
+          mainWing.position.y = 4.8;
+          mainWing.castShadow = enableShadows;
+          mainWing.receiveShadow = true;
+
+          const topParapet = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.55, 14.1), hTrimMat);
+          topParapet.position.y = 9.85;
+
+          const canopy = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.5, 5.2), hWallMat);
+          canopy.position.set(0, 3.6, -9.2);
+          canopy.castShadow = enableShadows;
+          for (const px of [-4.6, 4.6]) {
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.6, 10), hTrimMat);
+            pillar.position.set(px, 1.8, -11.3);
+            hg.add(pillar);
+          }
+
+          // Emergency glass windows across front & sides
+          const frontWin = new THREE.Mesh(new THREE.BoxGeometry(18.5, 4.6, 0.2), hGlassMat);
+          frontWin.position.set(0, 6.4, -6.72);
+          const autoDoors = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.9, 0.22), hGlassMat);
+          autoDoors.position.set(0, 1.45, -6.72);
+
+          // Glowing 3D Red Crosses on facade & canopy
+          const crossH = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 0.35), redCrossMat);
+          crossH.position.set(0, 7.6, -6.92);
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.2, 0.35), redCrossMat);
+          crossV.position.set(0, 7.6, -6.92);
+
+          const emPad = new THREE.Mesh(
+            new THREE.PlaneGeometry(8.5, 5.5),
+            new THREE.MeshBasicMaterial({ color: '#334155', side: THREE.DoubleSide })
+          );
+          emPad.rotation.x = -Math.PI / 2;
+          emPad.position.set(0, 0.04, -14.2);
+
+          const emRing = new THREE.Mesh(
+            new THREE.RingGeometry(2.1, 2.55, 28),
+            new THREE.MeshBasicMaterial({ color: '#ef4444', side: THREE.DoubleSide })
+          );
+          emRing.rotation.x = -Math.PI / 2;
+          emRing.position.set(0, 0.06, -15.5);
+
+          hg.add(
+            mainWing,
+            topParapet,
+            canopy,
+            frontWin,
+            autoDoors,
+            crossH,
+            crossV,
+            emPad,
+            emRing
+          );
+          worldGroup.add(hg);
+          addBuildingCollider(bx, bz + 4, 22.4, 14.0, 10.4);
         } else {
           spawnTower(bx - 10, bz - 10, 14, 13, 18, '#94a3b8', 'apartment');
           const cColors = ['#ef4444', '#2563eb', '#eab308'];
@@ -954,11 +1217,6 @@ export function buildCityWorld(
             addBuildingCollider(bx + 8, bz + idx * 5 - 2, 8.2, 3.4, 3.5);
           });
         }
-      } else {
-        // Mixed suburbs & mid-rise apartments (شوقەکان و خانووەکان)
-        spawnHouse(bx - 10, bz - 10, bx === 90 && bz === -30 ? '#e0f2fe' : '#ffedd5', bx === 90 && bz === -30 ? '#0284c7' : '#b91c1c', 0);
-        spawnTower(bx + 10, bz + 8, 14, 13, 21, '#34d399', 'apartment');
-        spawnHouse(bx - 10, bz + 11, '#e0e7ff', '#0f766e', Math.PI);
       }
     }
   }
@@ -1043,6 +1301,8 @@ export function buildCityWorld(
   worldGroup.add(babaFlameMesh);
 
   // 2A-2. Walkable 3D Luxury Kurdish House Interior Arena (Centered at HOUSE_INTERIOR.x, z)
+  let homeCradleGroup!: THREE.Group;
+  let houseBedBlanket!: THREE.Mesh;
   {
     const ix = HOUSE_INTERIOR.x;
     const iz = HOUSE_INTERIOR.z;
@@ -1161,10 +1421,11 @@ export function buildCityWorld(
     );
     mattress.position.set(4.5, 0.78, -3.4);
     const blanket = new THREE.Mesh(
-      new THREE.BoxGeometry(2.44, 0.2, 2.1),
-      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.75 })
+      new THREE.BoxGeometry(2.48, 0.22, 2.15),
+      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.72 })
     );
-    blanket.position.set(4.5, 0.88, -2.85);
+    blanket.position.set(4.5, 0.89, -2.85);
+    houseBedBlanket = blanket;
     const bedPillow = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.2, 0.55), crownMat);
     bedPillow.position.set(4.5, 1.0, -4.55);
 
@@ -1192,6 +1453,49 @@ export function buildCityWorld(
     lampBulb.position.set(0, 4.35, 0);
     const indoorLight = new THREE.PointLight('#fffbeb', 4.6, 26, 1.4);
     indoorLight.position.set(0, 4.15, 0);
+
+    // Traditional Carved Wooden Kurdish Baby Cradle (لانک / بێشکە) shown once a baby is born
+    homeCradleGroup = new THREE.Group();
+    homeCradleGroup.position.set(1.55, 0.14, -4.25);
+    const cradleWoodMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.55 });
+    const cradleSheetMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.78 });
+    const cradleQuiltMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.7 });
+    const rockerL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.92), cradleWoodMat);
+    rockerL.position.set(-0.42, 0.04, 0);
+    const rockerR = rockerL.clone();
+    rockerR.position.x = 0.42;
+    const cradleBase = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.08, 1.18), cradleWoodMat);
+    cradleBase.position.y = 0.34;
+    const cSideL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 1.16), cradleWoodMat);
+    cSideL.position.set(-0.41, 0.5, 0);
+    const cSideR = cSideL.clone();
+    cSideR.position.x = 0.41;
+    const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.42, 0.07), cradleWoodMat);
+    cHead.position.set(0, 0.54, -0.56);
+    const cFoot = cHead.clone();
+    cFoot.position.z = 0.56;
+    const cMattress = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 1.04), cradleSheetMat);
+    cMattress.position.y = 0.42;
+    const cQuilt = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.07, 0.62), cradleQuiltMat);
+    cQuilt.position.set(0, 0.48, 0.15);
+    const cArch = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.024, 6, 16, Math.PI), brassMat);
+    cArch.position.set(0, 0.68, -0.45);
+    const cMobileStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), brassMat);
+    cMobileStar.position.set(0, 0.98, -0.45);
+    homeCradleGroup.add(
+      rockerL,
+      rockerR,
+      cradleBase,
+      cSideL,
+      cSideR,
+      cHead,
+      cFoot,
+      cMattress,
+      cQuilt,
+      cArch,
+      cMobileStar
+    );
+    homeCradleGroup.visible = false;
 
     ig.add(
       floor,
@@ -1234,7 +1538,8 @@ export function buildCityWorld(
       exitMat,
       lampStem,
       lampBulb,
-      indoorLight
+      indoorLight,
+      homeCradleGroup
     );
     worldGroup.add(ig);
 
@@ -1247,6 +1552,144 @@ export function buildCityWorld(
       { minX: ix - 6.0, maxX: ix - 3.9, minZ: iz - 5.2, maxZ: iz - 3.6, height: 3 }
     );
     sitSpots.push({ x: ix - 5.1, y: 0.65, z: iz - 0.2, yaw: Math.PI / 2 });
+
+    // 2A-3. Detailed 3D Hospital Maternity & Delivery Room Interior (ژووری لەدایکبوونی نەخۆشخانە)
+    {
+      const hx = HOSPITAL_INTERIOR.x;
+      const hz = HOSPITAL_INTERIOR.z;
+      const hg = new THREE.Group();
+      hg.position.set(hx, 0, hz);
+
+      const hFloorMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.26, metalness: 0.08 });
+      const hWallMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+      const hMintMat = new THREE.MeshStandardMaterial({ color: '#99f6e4', roughness: 0.52 });
+      const hTealMat = new THREE.MeshStandardMaterial({ color: '#0d9488', roughness: 0.42 });
+      const hChromeMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.88, roughness: 0.18 });
+      const hSheetMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+      const hBlanketMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.68 });
+      const hMonitorMat = new THREE.MeshStandardMaterial({
+        color: '#022c22',
+        emissive: '#10b981',
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+      });
+
+      const hFloor = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.2, 11.4), hFloorMat);
+      hFloor.position.y = 0.04;
+      hFloor.receiveShadow = true;
+      const hCeil = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.24, 11.4), hWallMat);
+      hCeil.position.y = 4.9;
+
+      const hWallN = new THREE.Mesh(new THREE.BoxGeometry(13.6, 4.8, 0.32), hWallMat);
+      hWallN.position.set(0, 2.5, -5.55);
+      const hWallS = new THREE.Mesh(new THREE.BoxGeometry(13.6, 4.8, 0.32), hWallMat);
+      hWallS.position.set(0, 2.5, 5.55);
+      const hWallW = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.8, 11.4), hWallMat);
+      hWallW.position.set(-6.65, 2.5, 0);
+      const hWallE = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.8, 11.4), hWallMat);
+      hWallE.position.set(6.65, 2.5, 0);
+
+      // Soothing mint hospital wainscot strip
+      const wainN = new THREE.Mesh(new THREE.BoxGeometry(13.1, 1.35, 0.06), hMintMat);
+      wainN.position.set(0, 0.82, -5.36);
+      const wainW = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.35, 10.9), hMintMat);
+      wainW.position.set(-6.45, 0.82, 0);
+      const wainE = wainW.clone();
+      wainE.position.x = 6.45;
+
+      // Red Cross Emblem above delivery bed
+      const hCrossMat = new THREE.MeshStandardMaterial({
+        color: '#ef4444',
+        emissive: '#dc2626',
+        emissiveIntensity: 0.55,
+      });
+      const hCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.82, 0.08), hCrossMat);
+      hCrossV.position.set(0, 3.05, -5.36);
+      const hCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.22, 0.08), hCrossMat);
+      hCrossH.position.set(0, 3.05, -5.36);
+
+      // Delivery / Maternity Hospital Bed at center-north (0, -2.5)
+      const mBedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 2.65), hChromeMat);
+      mBedFrame.position.set(0, 0.42, -2.5);
+      const mHeadboard = new THREE.Mesh(new THREE.BoxGeometry(1.82, 1.15, 0.14), hTealMat);
+      mHeadboard.position.set(0, 0.78, -3.82);
+      const mMattress = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.24, 2.48), hSheetMat);
+      mMattress.position.set(0, 0.78, -2.5);
+      const mBlanket = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.16, 1.55), hBlanketMat);
+      mBlanket.position.set(0, 0.86, -2.05);
+      const mPillow = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.16, 0.48), hSheetMat);
+      mPillow.position.set(0, 0.96, -3.38);
+
+      // IV Drip Stand + Vital Monitor next to Delivery Bed
+      const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 2.1, 8), hChromeMat);
+      ivPole.position.set(-1.35, 1.18, -3.2);
+      const ivBag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.24, 0.08),
+        new THREE.MeshStandardMaterial({ color: '#bae6fd', transparent: true, opacity: 0.85 })
+      );
+      ivBag.position.set(-1.22, 2.04, -3.2);
+      const vitalsStand = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.15, 0.36), hChromeMat);
+      vitalsStand.position.set(1.42, 0.72, -3.3);
+      const vitalsScreen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.22), hMonitorMat);
+      vitalsScreen.position.set(1.42, 1.48, -3.3);
+
+      // Rolling Hospital Baby Bassinet (beside bed on right)
+      const cribLegs = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.62, 1.05), hChromeMat);
+      cribLegs.position.set(2.45, 0.45, -1.85);
+      const cribTub = new THREE.Mesh(
+        new THREE.BoxGeometry(0.78, 0.32, 1.08),
+        new THREE.MeshStandardMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 })
+      );
+      cribTub.position.set(2.45, 0.92, -1.85);
+      const cribBlanket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.66, 0.08, 0.72),
+        new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.7 })
+      );
+      cribBlanket.position.set(2.45, 0.84, -1.85);
+
+      // Ceiling Surgical / Maternity Light Panels + Warm PointLight
+      const panelMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#e0f2fe',
+        emissiveIntensity: 1.65,
+      });
+      const ceilPanel1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.2), panelMat);
+      ceilPanel1.position.set(0, 4.74, -2.0);
+      const ceilPanel2 = ceilPanel1.clone();
+      ceilPanel2.position.z = 1.6;
+      const hospLight = new THREE.PointLight('#f8fafc', 5.2, 26, 1.2);
+      hospLight.position.set(0, 4.2, -1.2);
+
+      hg.add(
+        hFloor,
+        hCeil,
+        hWallN,
+        hWallS,
+        hWallW,
+        hWallE,
+        wainN,
+        wainW,
+        wainE,
+        hCrossV,
+        hCrossH,
+        mBedFrame,
+        mHeadboard,
+        mMattress,
+        mBlanket,
+        mPillow,
+        ivPole,
+        ivBag,
+        vitalsStand,
+        vitalsScreen,
+        cribLegs,
+        cribTub,
+        cribBlanket,
+        ceilPanel1,
+        ceilPanel2,
+        hospLight
+      );
+      worldGroup.add(hg);
+    }
   }
 
   // 2B. GTA V Vinewood-Style Two-Story Luxury Mansion (Buyable Safehouse #3)
@@ -1353,8 +1796,12 @@ export function buildCityWorld(
     houseDoors.push({ x: mansion.doorX, z: mansion.doorZ });
   }
 
-  // 2C. Real Estate Triggers outside every Buyable House
+  // 2C. Spawn 3D Villas & Real Estate Triggers for all 25+ Buyable Houses
   for (const h of CITY_HOUSES) {
+    if (h.id !== 'beach_mansion') {
+      spawnHouse(h.houseX, h.houseZ, h.wallColor, h.roofColor, h.yaw);
+    }
+
     const ringMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.0, 24), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -1518,32 +1965,57 @@ export function buildCityWorld(
       lampCoords.push([rc + 9, d]);
     }
   }
-  const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 5.6, 6);
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.4 });
-  const bulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
+  const poleGeo = new THREE.CylinderGeometry(0.09, 0.14, 5.7, 8);
+  const poleMat = new THREE.MeshStandardMaterial({ color: '#27303f', metalness: 0.72, roughness: 0.34 });
+  const armGeo = new THREE.BoxGeometry(0.95, 0.08, 0.08);
+  const bulbGeo = new THREE.SphereGeometry(0.26, 8, 8);
   const streetLampBulbMat = new THREE.MeshStandardMaterial({
-    color: '#fef08a',
-    emissive: '#fde047',
+    color: '#fff7d6',
+    emissive: '#fbbf24',
     emissiveIntensity: 0.15,
-    roughness: 0.2,
+    roughness: 0.18,
+  });
+  const poolGeo = new THREE.PlaneGeometry(7.8, 7.8);
+  const streetLampPoolMat = new THREE.MeshBasicMaterial({
+    color: '#fde68a',
+    map: textures.contactShadow,
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
   });
 
   const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lampCoords.length);
+  const armInst = new THREE.InstancedMesh(armGeo, poleMat, lampCoords.length);
   const bulbInst = new THREE.InstancedMesh(bulbGeo, streetLampBulbMat, lampCoords.length);
+  const poolInst = new THREE.InstancedMesh(poolGeo, streetLampPoolMat, lampCoords.length);
   lampCoords.forEach(([lx, lz], i) => {
+    const nearestRoad = Math.round(lx / 60) * 60;
+    const roadDir = lx < nearestRoad ? 1 : -1;
     dummy.position.set(lx, 2.9, lz);
     dummy.scale.set(1, 1, 1);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     poleInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(lx, 5.75, lz);
+    dummy.position.set(lx + roadDir * 0.45, 5.72, lz);
+    dummy.updateMatrix();
+    armInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx + roadDir * 0.85, 5.62, lz);
     dummy.updateMatrix();
     bulbInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx + roadDir * 0.85, 0.165, lz);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    poolInst.setMatrixAt(i, dummy.matrix);
   });
   poleInst.computeBoundingSphere();
+  armInst.computeBoundingSphere();
   bulbInst.computeBoundingSphere();
-  worldGroup.add(poleInst, bulbInst);
+  poolInst.computeBoundingSphere();
+  worldGroup.add(poleInst, armInst, bulbInst, poolInst);
 
   // 6. Mission Trigger Beacons
   const missionDefs: Array<{ type: MissionType; x: number; z: number; color: string }> = [
@@ -1551,6 +2023,10 @@ export function buildCityWorld(
     { type: 'delivery', x: 60, z: 48, color: '#3b82f6' },
     { type: 'basketball', x: 39, z: -22, color: '#f97316' },
     { type: 'stunts', x: 0, z: -32, color: '#facc15' },
+    { type: 'bmw_sprint', x: 18, z: 48, color: '#0ea5e9' },
+    { type: 'marziya_cargo', x: -72, z: 12, color: '#84cc16' },
+    { type: 'honda_courier', x: -16, z: -48, color: '#f97316' },
+    { type: 'wedding_convoy', x: -12, z: 48, color: '#ec4899' },
   ];
   for (const m of missionDefs) {
     const mg = new THREE.Group();
@@ -1675,6 +2151,87 @@ export function buildCityWorld(
     });
   }
 
+  // 9. Street ATM Kiosks (ئامێرەکانی ATM لەسەر شەقامەکان بۆ مووچە وەرگرتن و بەکارهێنانی کارتی بانک)
+  const atmSpots: Array<[number, number, number]> = [
+    [9.4, 9.4, -Math.PI * 0.5], // Downtown Central right near spawn!
+    [11.8, 46.8, 0], // Right beside Central Bank entrance
+    [-10.5, -10.5, 0], // Near Auto Garage & Chaikhana
+    [-10.5, 10.5, Math.PI], // Near Clothes, Gadgets & Barbershop
+    [-10.5, -69.5, 0], // Near Police Station & Girls Salon
+    [19.5, 69.5, Math.PI], // Outside Central Emergency Hospital
+  ];
+  const atmBodyMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.65 });
+  const atmTrimMat = new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.3, metalness: 0.45 });
+  const atmScreenMat = new THREE.MeshStandardMaterial({
+    color: '#7dd3fc',
+    emissive: '#38bdf8',
+    emissiveIntensity: 1.35,
+    roughness: 0.18,
+  });
+  const atmSlotMat = new THREE.MeshStandardMaterial({
+    color: '#34d399',
+    emissive: '#10b981',
+    emissiveIntensity: 1.4,
+    roughness: 0.25,
+  });
+  const atmHoodMat = new THREE.MeshStandardMaterial({
+    color: '#fbbf24',
+    emissive: '#d97706',
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+  });
+
+  for (const [ax, az, ayaw] of atmSpots) {
+    const ag = new THREE.Group();
+    ag.position.set(ax, 0.14, az);
+    ag.rotation.y = ayaw;
+
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(1.35, 0.18, 0.95),
+      new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.8 })
+    );
+    plinth.position.y = 0.09;
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.92, 0.66), atmBodyMat);
+    cabinet.position.y = 1.12;
+    cabinet.castShadow = enableShadows;
+    const sideAccentL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.68), atmTrimMat);
+    sideAccentL.position.set(-0.52, 1.12, 0);
+    const sideAccentR = sideAccentL.clone();
+    sideAccentR.position.x = 0.52;
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.06), atmScreenMat);
+    screen.position.set(0, 1.42, 0.34);
+    const keypad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.16, 0.14),
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.4 })
+    );
+    keypad.position.set(-0.08, 1.05, 0.36);
+    keypad.rotation.x = 0.4;
+    const cardSlot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.08), atmSlotMat);
+    cardSlot.position.set(0.28, 1.12, 0.35);
+    const cashSlot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.08), atmHoodMat);
+    cashSlot.position.set(0, 0.82, 0.34);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.24, 0.92), atmHoodMat);
+    hood.position.set(0, 2.16, 0.12);
+    const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.12), atmSlotMat);
+    beacon.position.set(0, 2.16, 0.56);
+
+    ag.add(plinth, cabinet, sideAccentL, sideAccentR, screen, keypad, cardSlot, cashSlot, hood, beacon);
+    worldGroup.add(ag);
+    addBuildingCollider(ax, az, 1.25, 0.95, 2.3);
+
+    const trigX = ax + Math.sin(ayaw) * 1.45;
+    const trigZ = az + Math.cos(ayaw) * 1.45;
+    const atmRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.28, 20),
+      new THREE.MeshBasicMaterial({ color: '#10b981', side: THREE.DoubleSide })
+    );
+    atmRing.rotation.x = -Math.PI / 2;
+    atmRing.position.set(trigX, 0.19, trigZ);
+    worldGroup.add(atmRing);
+
+    atms.push({ x: trigX, z: trigZ, radius: 2.5 });
+  }
+
   return {
     cityId,
     worldGroup,
@@ -1691,13 +2248,18 @@ export function buildCityWorld(
     roadLanes: ROAD_CENTERS,
     buildingWindowMats,
     streetLampBulbMat,
+    streetLampPoolMat,
     roadMat,
     hoopPos,
     waterMesh,
     citadelPos: { x: 30, z: -90 },
     teahousePos,
+    hospitalPos: { x: 30, z: 75.5 },
     babaGurgurPos,
     babaFlameMesh,
+    homeCradleGroup,
+    houseBedBlanket,
     soccerPitches,
+    atms,
   };
 }

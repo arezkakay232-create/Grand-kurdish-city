@@ -127,11 +127,38 @@ export function FullMapModal({ language, cityId, engineRef, hasCustomPin, onClos
             ? '#ef4444'
             : s.type === 'teahouse'
             ? '#d97706'
+            : s.type === 'barber'
+            ? '#38bdf8'
+            : s.type === 'salon'
+            ? '#ec4899'
+            : s.type === 'police_station'
+            ? '#2563eb'
+            : s.type === 'bank'
+            ? '#fbbf24'
             : '#a855f7';
         ctx.fillRect(sx - 6, sz - 6, 12, 12);
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = s.type === 'bank' ? '#065f46' : '#ffffff';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(sx - 6, sz - 6, 12, 12);
+        if (s.type === 'bank') {
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(language === 'ckb' ? 'بانک' : 'BANK', sx, sz - 9);
+        }
+      }
+
+      // Street ATMs
+      if (snap.atms) {
+        for (const atm of snap.atms) {
+          const ax = toPx(atm.x);
+          const az = toPx(atm.z);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(ax - 3.5, az - 3.5, 7, 7);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ax - 3.5, az - 3.5, 7, 7);
+        }
       }
 
       // Houses (Emerald = Owned, Amber = For Sale)
@@ -162,12 +189,42 @@ export function FullMapModal({ language, cityId, engineRef, hasCustomPin, onClos
         ctx.fill();
       }
 
-      // Vehicles & Police
+      // Hospital Landmark (+)
+      if (snap.hospital) {
+        const hx = toPx(snap.hospital.x);
+        const hz = toPx(snap.hospital.z);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(hx - 8, hz - 8, 16, 16);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(hx - 8, hz - 8, 16, 16);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(hx - 2, hz - 5.5, 4, 11);
+        ctx.fillRect(hx - 5.5, hz - 2, 11, 4);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(language === 'ckb' ? 'نەخۆشخانە' : 'Hospital', hx, hz - 11);
+      }
+
+      // Vehicles & Police & Ambulance
       for (const v of snap.vehicles) {
         ctx.fillStyle = v.isPolice ? '#ef4444' : '#cbd5e1';
         ctx.beginPath();
         ctx.arc(toPx(v.x), toPx(v.z), v.isPolice ? 4 : 2.5, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      if (snap.ambulance) {
+        const ax = toPx(snap.ambulance.x);
+        const az = toPx(snap.ambulance.z);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ax, az, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
       }
 
       // Active Mission Waypoint
@@ -279,6 +336,9 @@ export function FullMapModal({ language, cityId, engineRef, hasCustomPin, onClos
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-red-500 inline-block" /> {t.weaponsShop}</span>
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-cyan-400 inline-block" /> {t.garageShop}</span>
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-pink-400 inline-block" /> {t.clothesShop}</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-blue-600 inline-block" /> {t.policeStation}</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-pink-500 inline-block" /> {t.salonShop}</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-sky-400 inline-block" /> {t.barberShop}</span>
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-yellow-400 rounded-full inline-block" /> Missions</span>
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-sky-400 rounded-full inline-block" /> GPS Pin</span>
           </div>

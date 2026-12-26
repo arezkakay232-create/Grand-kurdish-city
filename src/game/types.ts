@@ -1,10 +1,28 @@
 export type Language = 'ckb' | 'en';
-export type KurdistanCityId = 'kirkuk' | 'erbil' | 'slemani' | 'duhok' | 'halabja';
+export type KurdistanCityId = 'kirkuk' | 'erbil' | 'slemani' | 'duhok' | 'zakho' | 'halabja';
+export type KurdishDialect = 'sorani' | 'badini' | 'hawrami';
+
+export function getNpcDialect(cityId: KurdistanCityId | undefined, npcIndex: number): KurdishDialect {
+  if (cityId === 'duhok' || cityId === 'zakho') return 'badini';
+  if (cityId === 'halabja') return npcIndex % 2 === 0 ? 'hawrami' : 'sorani';
+  return 'sorani';
+}
 export type CameraMode = 'third' | 'first';
 export type WeatherMode = 'auto' | 'sunny' | 'rain';
-export type FpsLimit = 30 | 60;
+export type FpsLimit = 20 | 30 | 60;
 export type GraphicsQuality = 'high' | 'mobile';
-export type VehicleType = 'sedan' | 'sports' | 'pickup' | 'bus' | 'motorcycle' | 'police';
+export type VehicleType =
+  | 'sedan'
+  | 'sports'
+  | 'pickup'
+  | 'marziya'
+  | 'bmw770i'
+  | 'vectra'
+  | 'bus'
+  | 'motorcycle'
+  | 'hondairani'
+  | 'police'
+  | 'ambulance';
 export type MissionType =
   | 'race'
   | 'delivery'
@@ -12,18 +30,66 @@ export type MissionType =
   | 'stunts'
   | 'cashhunt'
   | 'policeescape'
-  | 'busroute';
-export type ShopType = 'clothes' | 'garage' | 'gadgets' | 'weapons' | 'teahouse';
+  | 'busroute'
+  | 'taxi'
+  | 'bmw_sprint'
+  | 'marziya_cargo'
+  | 'vectra_rally'
+  | 'honda_courier'
+  | 'bazaarrun'
+  | 'riverpatrol'
+  | 'citadel_tour'
+  | 'ambush_clear'
+  | 'mega_stunt'
+  | 'night_chase'
+  | 'wedding_convoy'
+  | 'tea_delivery';
+export type ShopType =
+  | 'clothes'
+  | 'garage'
+  | 'gadgets'
+  | 'weapons'
+  | 'teahouse'
+  | 'barber'
+  | 'salon'
+  | 'police_station'
+  | 'bank'
+  | 'atm';
 export type ActiveGadget = 'hand' | 'pistol' | 'smg' | 'shotgun' | 'blaster' | 'basketball' | 'boost';
 export type NpcVariant = 'man' | 'woman' | 'child' | 'police';
+export type FoodDrinkItem =
+  | 'tea'
+  | 'coffee'
+  | 'mastaw'
+  | 'kulecha'
+  | 'kebab'
+  | 'kubba'
+  | 'samovar'
+  | 'energy';
+export type PhoneCameraFilter = 'none' | 'warm' | 'night' | 'bw';
+
+export interface PhonePhoto {
+  id: string;
+  dataUrl: string;
+  cityId: KurdistanCityId;
+  mode: 'selfie' | 'street';
+  filter: PhoneCameraFilter;
+  takenAt: string;
+}
 
 export interface PlayerCustomization {
+  gender?: 'boy' | 'girl';
   outfitStyle?: 'kurdish' | 'casual';
   shirtColor: string;
   pantsColor: string;
   sashColor?: string;
   skinColor: string;
   hairColor: string;
+  hairStyle?: 'classic' | 'fade' | 'spiky' | 'long' | 'wavy' | 'braids' | 'bun';
+  beardStyle?: 'none' | 'stubble' | 'full';
+  lipstickColor?: string;
+  eyeshadowColor?: string;
+  blushColor?: string;
   hatStyle: 'none' | 'cap' | 'beanie' | 'jamadani';
   hatColor: string;
   glasses: boolean;
@@ -41,12 +107,50 @@ export interface GameSettings {
   cameraSensitivity: number;
 }
 
+export type BabyStage = 'newborn' | 'infant' | 'toddler' | 'kid';
+
+export interface BabyInfo {
+  id: number;
+  name: string;
+  gender: 'boy' | 'girl';
+  ageDays: number;
+  birthDay: number;
+  stage: BabyStage;
+}
+
+export interface BirthAnnouncementInfo {
+  gender: 'boy' | 'girl';
+  motherNameCkb: string;
+  motherNameEn: string;
+  doctorNameCkb: string;
+  doctorNameEn: string;
+}
+
 export interface SpouseInfo {
   npcIndex: number;
   nameCkb: string;
   nameEn: string;
   marayiAmount: number;
   marriedInCity: KurdistanCityId;
+  isPregnant?: boolean;
+  pregnancyDays?: number;
+  laborReady?: boolean;
+}
+
+export interface GirlPhoneContact {
+  npcIndex: number;
+  nameCkb: string;
+  nameEn: string;
+  roleCkb: string;
+  roleEn: string;
+  phoneNumber: string;
+  cityId: KurdistanCityId;
+  shirtColor: string;
+  skinColor: string;
+  hatColor: string;
+  hairColor: string;
+  isMarriedToPlayer?: boolean;
+  isPregnant?: boolean;
 }
 
 export interface SaveSlotData {
@@ -69,6 +173,14 @@ export interface SaveSlotData {
   completedMissionTypes?: MissionType[];
   highScoreBasketball: number;
   playerSpouse?: SpouseInfo | null;
+  girlContacts?: GirlPhoneContact[];
+  gameDay?: number;
+  spouseFollowMode?: 'follow' | 'home';
+  childFollowMode?: 'follow' | 'home';
+  hairGrowthDays?: number;
+  familyBaby?: BabyInfo | null;
+  bankBalance?: number;
+  hasAtmCard?: boolean;
 }
 
 export interface KurdistanCityDef {
@@ -280,6 +392,51 @@ export const KURDISTAN_CITIES: KurdistanCityDef[] = [
     },
   },
   {
+    id: 'zakho',
+    nameCkb: 'زاخۆ',
+    nameEn: 'Zakho',
+    taglineCkb: 'پردی دەلال · چەمی خابوور · بازاڕی زاخۆ',
+    taglineEn: 'Delal Bridge · Khabur River · Zakho Bazaar',
+    landmark1Ckb: 'پردی دەلال',
+    landmark1En: 'Delal Bridge',
+    landmark2Ckb: 'چەمی خابوور',
+    landmark2En: 'Khabur River',
+    waterCkb: 'چەمی خابوور',
+    waterEn: 'Khabur River',
+    teahouseCkb: 'چایخانەی زاخۆ',
+    teahouseEn: 'Zakho Chaikhana',
+    residentRoleCkb: 'خەلکێ زاخۆ',
+    residentRoleEn: 'Zakho Resident',
+    ladyRoleCkb: 'خاتوونا زاخۆ',
+    ladyRoleEn: 'Zakho Lady',
+    kidRoleCkb: 'زارۆکێ زاخۆ',
+    kidRoleEn: 'Zakho Neighborhood Kid',
+    policeRoleCkb: 'پۆلیسێ زاخۆ',
+    policeRoleEn: 'Zakho Police Officer',
+    accentHex: '#14b8a6',
+    hillColor: '#166534',
+    houseNames: {
+      starter_home: {
+        nameCkb: 'خانیێ تاخێ بێدارێ',
+        nameEn: 'Bedare House',
+        descCkb: 'خانیەکێ جوان و ئارام ل نێزیک پردی دەلال ل زاخۆ!',
+        descEn: 'Peaceful home in Bedare, Zakho right near Delal Bridge!',
+      },
+      park_villa: {
+        nameCkb: 'ڤێلایا کەنارێ خابووری',
+        nameEn: 'Khabur Riverside Villa',
+        descCkb: 'ڤێلایەکا بەرفرەھ ل سەر کەنارێ چەمێ خابوور ل زاخۆ',
+        descEn: 'Spacious riverside villa overlooking the Khabur in Zakho',
+      },
+      beach_mansion: {
+        nameCkb: 'کۆشکا پردا دەلال',
+        nameEn: 'Delal Bridge Mansion',
+        descCkb: 'کۆشکەکا شاهانە ل بەرامبەر پردا دەلال یا دیرۆکی!',
+        descEn: 'Grand mansion overlooking the historic Delal Stone Bridge!',
+      },
+    },
+  },
+  {
     id: 'halabja',
     nameCkb: 'هەڵەبجە',
     nameEn: 'Halabja',
@@ -351,23 +508,263 @@ export const CITY_HOUSES: HouseDef[] = [
     id: 'starter_home',
     nameCkb: 'خانووی گەڕەکی ڕەحیماوا',
     nameEn: 'Rahimawa House',
-    descCkb: 'خانوویەکی جوان لە گەڕەکی ڕەحیماوای کەرکوک — بچۆ ناوەوە و کامێرا دەچێتە ژوورەوە!',
-    descEn: 'Neighborhood home in Rahimawa, Kirkuk — walk inside with full interior camera!',
+    descCkb: 'خانوویەکی جوان لە گەڕەکی ڕەحیماوای شار — بە ژووری ناوەوەی تەواو!',
+    descEn: 'Cozy neighborhood home with full walkable interior!',
     price: 600,
     houseX: -100,
-    houseZ: 20,
+    houseZ: 18,
     doorX: -100,
-    doorZ: 26.8,
+    doorZ: 24.6,
     wallColor: '#fef3c7',
     roofColor: '#dc2626',
     yaw: 0,
   },
   {
+    id: 'nw_house_1',
+    nameCkb: 'خانووی باکووری ڕۆژئاوا ١',
+    nameEn: 'West Garden Cottage',
+    descCkb: 'خانوویەکی ئارام و هەرزان لە باکووری ڕۆژئاوای شار',
+    descEn: 'Peaceful starter cottage in the North-West quarter',
+    price: 480,
+    houseX: -100,
+    houseZ: -100,
+    doorX: -100,
+    doorZ: -93.4,
+    wallColor: '#fef9c3',
+    roofColor: '#b91c1c',
+    yaw: 0,
+  },
+  {
+    id: 'nw_house_2',
+    nameCkb: 'خانووی گوڵزار',
+    nameEn: 'Gulzar Corner Villa',
+    descCkb: 'خانوویەکی ڕووناک لە گەڕەکی گوڵزار بە گەراجی تایبەتەوە',
+    descEn: 'Bright neighborhood villa with private garage bay',
+    price: 540,
+    houseX: -80,
+    houseZ: -100,
+    doorX: -80,
+    doorZ: -93.4,
+    wallColor: '#dbeafe',
+    roofColor: '#1d4ed8',
+    yaw: 0,
+  },
+  {
+    id: 'nw_house_3',
+    nameCkb: 'خانووی ئاشتی',
+    nameEn: 'Ashti Residence',
+    descCkb: 'خانووی گەڕەکی ئاشتی نزیک شەقامی سەرەکی',
+    descEn: 'Comfortable family house near the northern avenue',
+    price: 620,
+    houseX: -100,
+    houseZ: -78,
+    doorX: -100,
+    doorZ: -84.6,
+    wallColor: '#dcfce7',
+    roofColor: '#15803d',
+    yaw: Math.PI,
+  },
+  {
+    id: 'nw_house_4',
+    nameCkb: 'خانووی بەهار',
+    nameEn: 'Bahar Courtyard Home',
+    descCkb: 'خانووی دڵگیر لە گەڕەکی بەهار بە ڕەنگی سەوز و سپی',
+    descEn: 'Charming courtyard home in Bahar block',
+    price: 690,
+    houseX: -80,
+    houseZ: -78,
+    doorX: -80,
+    doorZ: -84.6,
+    wallColor: '#fce7f3',
+    roofColor: '#9d174d',
+    yaw: Math.PI,
+  },
+  {
+    id: 'sw_house_2',
+    nameCkb: 'خانووی یاریگای تۆپێن',
+    nameEn: 'Pitchside Alley Home',
+    descCkb: 'نزیک یاریگای تۆپێنی گەڕەک — شوێنێکی پڕ لە ژیان',
+    descEn: 'Right beside the neighborhood street football pitch',
+    price: 680,
+    houseX: -80,
+    houseZ: 18,
+    doorX: -80,
+    doorZ: 24.6,
+    wallColor: '#e0f2fe',
+    roofColor: '#0369a1',
+    yaw: 0,
+  },
+  {
+    id: 'sw_house_3',
+    nameCkb: 'خانووی کانی سپی',
+    nameEn: 'Kani Spi House',
+    descCkb: 'خانوویەکی پاک و ڕێک لە گەڕەکی کانی سپی',
+    descEn: 'Clean suburban home in the Kani Spi block',
+    price: 720,
+    houseX: -100,
+    houseZ: 42,
+    doorX: -100,
+    doorZ: 35.4,
+    wallColor: '#ffedd5',
+    roofColor: '#ea580c',
+    yaw: Math.PI,
+  },
+  {
+    id: 'sw_house_4',
+    nameCkb: 'خانووی نەورۆز',
+    nameEn: 'Nawroz Family Villa',
+    descCkb: 'خانووی فراوان لە گەڕەکی نەورۆز بۆ پشوودان و شایی',
+    descEn: 'Spacious Nawroz villa built for gatherings and rest',
+    price: 760,
+    houseX: -80,
+    houseZ: 42,
+    doorX: -80,
+    doorZ: 35.4,
+    wallColor: '#f3e8ff',
+    roofColor: '#7c3aed',
+    yaw: Math.PI,
+  },
+  {
+    id: 'w_house_1',
+    nameCkb: 'خانووی شۆرجە ١',
+    nameEn: 'Shorja Stone House',
+    descCkb: 'خانوویەکی قەشەنگ نزیک شوقەکان و شەقامی بازاڕ',
+    descEn: 'Stylish house next to the West apartment towers',
+    price: 820,
+    houseX: -100,
+    houseZ: -40,
+    doorX: -100,
+    doorZ: -33.4,
+    wallColor: '#fef3c7',
+    roofColor: '#b45309',
+    yaw: 0,
+  },
+  {
+    id: 'w_house_2',
+    nameCkb: 'خانووی شۆرجە ٢',
+    nameEn: 'Shorja Plaza Home',
+    descCkb: 'نزیک چایخانە و گەراجی سەرەکی شار',
+    descEn: 'Steps away from the Chaikhana and Auto Garage',
+    price: 880,
+    houseX: -80,
+    houseZ: -40,
+    doorX: -80,
+    doorZ: -33.4,
+    wallColor: '#e2e8f0',
+    roofColor: '#334155',
+    yaw: 0,
+  },
+  {
+    id: 's_west_1',
+    nameCkb: 'خانووی کارێز ١',
+    nameEn: 'Karez West Villa',
+    descCkb: 'خانووی باشووری ڕۆژئاوا نزیک کەناری ئاوەکە',
+    descEn: 'Quiet South-West home near the river boulevard',
+    price: 920,
+    houseX: -100,
+    houseZ: 80,
+    doorX: -100,
+    doorZ: 86.6,
+    wallColor: '#ecfeff',
+    roofColor: '#0e7490',
+    yaw: 0,
+  },
+  {
+    id: 's_west_2',
+    nameCkb: 'خانووی کارێز ٢',
+    nameEn: 'Karez Twin Residence',
+    descCkb: 'خانووی مۆدێرن بە باخچەی پێشەوە و گەراج',
+    descEn: 'Modern twin residence with porch and driveway',
+    price: 980,
+    houseX: -80,
+    houseZ: 80,
+    doorX: -80,
+    doorZ: 86.6,
+    wallColor: '#fef2f2',
+    roofColor: '#be123c',
+    yaw: 0,
+  },
+  {
+    id: 's_west_3',
+    nameCkb: 'خانووی سەرچنار',
+    nameEn: 'Sarchinar Terrace',
+    descCkb: 'خانوویەکی بێدەنگ بۆ پشوودان و دوورکەوتنەوە لە قەرەباڵغی',
+    descEn: 'Quiet terrace house away from downtown traffic',
+    price: 1050,
+    houseX: -100,
+    houseZ: 102,
+    doorX: -100,
+    doorZ: 95.4,
+    wallColor: '#f0fdf4',
+    roofColor: '#166534',
+    yaw: Math.PI,
+  },
+  {
+    id: 's_west_4',
+    nameCkb: 'ڤێلای سێوە',
+    nameEn: 'Sewa Suburban Villa',
+    descCkb: 'ڤێلایەکی جوان لە باشووری شار بە دیزاینی کوردی',
+    descEn: 'Elegant suburban villa in the South district',
+    price: 1120,
+    houseX: -80,
+    houseZ: 102,
+    doorX: -80,
+    doorZ: 95.4,
+    wallColor: '#fffbeb',
+    roofColor: '#d97706',
+    yaw: Math.PI,
+  },
+  {
+    id: 'sc_house_1',
+    nameCkb: 'خانووی ناوەندی باشوور ١',
+    nameEn: 'South Avenue Estate',
+    descCkb: 'خانووی شەقامی سەرەکی نزیک دوکانی جلوبەرگ و سەرتاشخانە',
+    descEn: 'Prime avenue house near the Tailor and Barbershop',
+    price: 1200,
+    houseX: -40,
+    houseZ: 80,
+    doorX: -40,
+    doorZ: 86.6,
+    wallColor: '#e0e7ff',
+    roofColor: '#4338ca',
+    yaw: 0,
+  },
+  {
+    id: 'sc_house_2',
+    nameCkb: 'خانووی ناوەندی باشوور ٢',
+    nameEn: 'Central Boulevard Home',
+    descCkb: 'ماڵێکی زۆر گونجاو لە ناوەندی جووڵەی شاردا',
+    descEn: 'Convenient safehouse right on the central south road',
+    price: 1280,
+    houseX: -20,
+    houseZ: 80,
+    doorX: -20,
+    doorZ: 86.6,
+    wallColor: '#fdf2f8',
+    roofColor: '#be185d',
+    yaw: 0,
+  },
+  {
+    id: 'sc_house_3',
+    nameCkb: 'خانووی ئازادی',
+    nameEn: 'Azadi Heights Home',
+    descCkb: 'خانوویەکی تایبەت بە دەروازەی فراوانەوە',
+    descEn: 'Private gated residence in the Azadi quarter',
+    price: 1350,
+    houseX: -40,
+    houseZ: 102,
+    doorX: -40,
+    doorZ: 95.4,
+    wallColor: '#f1f5f9',
+    roofColor: '#0f172a',
+    yaw: Math.PI,
+  },
+  {
     id: 'park_villa',
     nameCkb: 'ڤێلای گەڕەکی ئیسکان',
     nameEn: 'Iskan Modern Villa',
-    descCkb: 'ڤێلایەکی فراوان لە گەڕەکی ئیسکان نزیک پارکی کەرکوک',
-    descEn: 'Spacious modern villa in Iskan right next to Kirkuk Park',
+    descCkb: 'ڤێلایەکی فراوان لە گەڕەکی ئیسکان نزیک پارکی ناوەند',
+    descEn: 'Spacious modern villa in Iskan right next to Central Park',
     price: 1400,
     houseX: 80,
     houseZ: -40,
@@ -378,11 +775,86 @@ export const CITY_HOUSES: HouseDef[] = [
     yaw: 0,
   },
   {
+    id: 'east_park_2',
+    nameCkb: 'ڤێلای ڕۆژهەڵاتی پارک',
+    nameEn: 'East Park Residence',
+    descCkb: 'ڤێلای هاوچەرخ لە تەنیشت پارکی ناوەند و گۆڕەپانی باسکە',
+    descEn: 'Contemporary villa bordering Central Park & courts',
+    price: 1520,
+    houseX: 80,
+    houseZ: -18,
+    doorX: 80,
+    doorZ: -24.6,
+    wallColor: '#ecfdf5',
+    roofColor: '#059669',
+    yaw: Math.PI,
+  },
+  {
+    id: 'ne_estate_1',
+    nameCkb: 'کۆشکی بەرزاییەکان ١',
+    nameEn: 'Hilltop Estate I',
+    descCkb: 'کۆشکێکی بەرز لە باکووری ڕۆژهەڵات نزیک قەڵای شار',
+    descEn: 'Upscale estate in the North-East hills near the Citadel',
+    price: 1680,
+    houseX: 80,
+    houseZ: -100,
+    doorX: 80,
+    doorZ: -93.4,
+    wallColor: '#fef9c3',
+    roofColor: '#92400e',
+    yaw: 0,
+  },
+  {
+    id: 'ne_estate_2',
+    nameCkb: 'کۆشکی بەرزاییەکان ٢',
+    nameEn: 'Hilltop Estate II',
+    descCkb: 'خانوویەکی سەردەمیانە بە دیمەنی شاخ و باکوور',
+    descEn: 'Modern residence overlooking the northern mountains',
+    price: 1780,
+    houseX: 100,
+    houseZ: -100,
+    doorX: 100,
+    doorZ: -93.4,
+    wallColor: '#f8fafc',
+    roofColor: '#1e293b',
+    yaw: 0,
+  },
+  {
+    id: 'ne_estate_3',
+    nameCkb: 'ڤێلای زێڕین',
+    nameEn: 'Golden Crest Villa',
+    descCkb: 'ڤێلای شاهانەی دەوڵەمەندەکان لە گەڕەکی باکوور',
+    descEn: 'Executive crest villa in the prestige northern quarter',
+    price: 1890,
+    houseX: 80,
+    houseZ: -78,
+    doorX: 80,
+    doorZ: -84.6,
+    wallColor: '#fff7ed',
+    roofColor: '#c2410c',
+    yaw: Math.PI,
+  },
+  {
+    id: 'ne_estate_4',
+    nameCkb: 'ڤێلای چیای زاگرۆس',
+    nameEn: 'Zagros View Estate',
+    descCkb: 'پەناگەیەکی زۆر جوان لە بەرزاییەکانی باکووری ڕۆژهەڵات',
+    descEn: 'Luxury Zagros foothills estate in the North-East',
+    price: 1980,
+    houseX: 100,
+    houseZ: -78,
+    doorX: 100,
+    doorZ: -84.6,
+    wallColor: '#eff6ff',
+    roofColor: '#1e3a8a',
+    yaw: Math.PI,
+  },
+  {
     id: 'beach_mansion',
     nameCkb: 'کۆشکی قەراغ چەمی خاسە',
     nameEn: 'Khasa River Mansion',
-    descCkb: 'کۆشکێکی شاهانە لەسەر قەراغی چەمی خاسەی کەرکوک — باشترین پەناگە!',
-    descEn: 'Luxury mansion overlooking Khasa River in Kirkuk — ultimate safehouse!',
+    descCkb: 'کۆشکێکی شاهانەی دوو نهۆمی لەسەر قەراغی ئاو بە حەوزەوە!',
+    descEn: 'Two-story luxury waterfront mansion with private pool!',
     price: 2400,
     houseX: -45,
     houseZ: 136,
@@ -392,16 +864,38 @@ export const CITY_HOUSES: HouseDef[] = [
     roofColor: '#7c3aed',
     yaw: Math.PI,
   },
+  {
+    id: 'river_palace',
+    nameCkb: 'قەسری کەنار دەریاچە',
+    nameEn: 'Waterfront Royal Villa',
+    descCkb: 'گرانبەهاترین کۆشکی شار لەسەر کەنار ئاوەکە!',
+    descEn: 'The ultimate waterfront safehouse overlooking the coast!',
+    price: 3100,
+    houseX: 45,
+    houseZ: 136,
+    doorX: 45,
+    doorZ: 129.4,
+    wallColor: '#fef3c7',
+    roofColor: '#b91c1c',
+    yaw: Math.PI,
+  },
 ];
+
+export type VehicleGear = 'P' | 'R' | 'N' | 'D';
 
 export interface HudState {
   cityId: KurdistanCityId;
   cash: number;
+  bankBalance: number;
+  hasAtmCard: boolean;
+  salaryAmount: number;
+  salaryCooldownSec: number;
   health: number;
   wantedStars: number;
   bustedProgress: number; // 0..1
   inVehicle: boolean;
   vehicleType: VehicleType | null;
+  gear: VehicleGear;
   speedKmh: number;
   cameraMode: CameraMode;
   isSitting: boolean;
@@ -420,9 +914,28 @@ export interface HudState {
   ownedHouses: string[];
   completedMissionTypes: MissionType[];
   playerSpouse: SpouseInfo | null;
+  girlContacts: GirlPhoneContact[];
+  isSleeping: boolean;
+  gameDay: number;
+  spouseFollowMode: 'follow' | 'home';
+  childFollowMode: 'follow' | 'home';
+  hairGrowthDays: number;
+  teaServiceActive: boolean;
+  familyBaby: BabyInfo | null;
+  isBirthScene: boolean;
+  ambulanceLaborActive: boolean;
   npcMarriagesCount: number;
   activeShayiLabel: { ckb: string; en: string } | null;
   customWaypoint: { x: number; z: number } | null;
+  taxiState: {
+    phase: 'idle' | 'approaching' | 'waiting' | 'boarding' | 'choosing_dest' | 'driving' | 'exiting';
+    distanceMeters: number;
+    fare: number;
+    driverNameCkb: string;
+    driverNameEn: string;
+    destLabelCkb: string | null;
+    destLabelEn: string | null;
+  };
   nearbyNpc: {
     npcIndex: number;
     nameCkb: string;
@@ -430,7 +943,7 @@ export interface HudState {
     variant: NpcVariant;
   } | null;
   nearbyPrompt: {
-    type: 'vehicle' | 'shop' | 'bench' | 'mission' | 'hoop' | 'house' | 'hideout' | 'npcChat';
+    type: 'vehicle' | 'shop' | 'bench' | 'mission' | 'hoop' | 'house' | 'hideout' | 'npcChat' | 'bed';
     labelCkb: string;
     labelEn: string;
     shopType?: ShopType;
@@ -453,6 +966,16 @@ export interface HudState {
     textEn: string;
     tone: 'good' | 'warn' | 'info';
   } | null;
+  incomingProposal: {
+    npcIndex: number;
+    nameCkb: string;
+    nameEn: string;
+    shirtColor: string;
+    skinColor: string;
+    hatColor: string;
+    hairColor: string;
+    marayiGift: number;
+  } | null;
   fpsActual: number;
 }
 
@@ -464,6 +987,9 @@ export interface MinimapSnapshot {
   waypointZ: number | null;
   customWaypointX: number | null;
   customWaypointZ: number | null;
+  hospital?: { x: number; z: number } | null;
+  ambulance?: { x: number; z: number } | null;
+  atms?: Array<{ x: number; z: number }>;
   vehicles: Array<{ x: number; z: number; isPolice: boolean }>;
   shops: Array<{ x: number; z: number; type: ShopType }>;
   missions: Array<{ x: number; z: number; type: MissionType }>;
@@ -487,6 +1013,14 @@ export interface NpcConfrontationInfo {
   marriedToNameCkb?: string | null;
   marriedToNameEn?: string | null;
   marayiAmount?: number;
+  affection?: number;
+  phoneNumber?: string;
+  hasPhoneNumber?: boolean;
+  isPregnant?: boolean;
+  pregnancyDays?: number;
+  laborReady?: boolean;
+  spouseFollowMode?: 'follow' | 'home';
+  childFollowMode?: 'follow' | 'home';
 }
 
 export interface MissionBriefing {
@@ -553,11 +1087,11 @@ export const MISSION_BRIEFINGS: Record<MissionType, MissionBriefing> = {
     hatColor: '#ffffff',
     linesCkb: [
       '{name}! وەرە بۆ یاریگای باسکەی پارکی کەرکوک، بزانین دەستت چۆنە!',
-      'تەنها ٣ تۆپ بخە ناو سەبەتەکە پێش تەواوبوونی کات و $280 ببەرەوە {name}.',
+      'تەنها ٣ تۆپ بخە ناو سەبەتەکە پێش تەواوبوونی کات و 280 دینار ببەرەوە {name}.',
     ],
     linesEn: [
       "{name}! Meet me at the Kirkuk Park basketball court — let's see your jump shot!",
-      'Sink 3 baskets before the clock runs out and take home $280.',
+      'Sink 3 baskets before the clock runs out and take home 280 IQD.',
     ],
     reward: 280,
   },
@@ -637,6 +1171,253 @@ export const MISSION_BRIEFINGS: Record<MissionType, MissionBriefing> = {
     ],
     reward: 420,
   },
+  taxi: {
+    type: 'taxi',
+    callerCkb: 'کاک هەڵمەت',
+    callerEn: 'Halmatt Taxi',
+    roleCkb: 'ڕێکخەری تاکسی شار',
+    roleEn: 'City VIP Dispatch',
+    avatarBg: '#92400e',
+    shirtColor: '#facc15',
+    hatColor: '#1e293b',
+    linesCkb: [
+      'سڵاو {name}، چوار سەرنشینی VIP لە ناوەندی شار چاوەڕێن و بەپەلەن.',
+      'بە تاکسییەکەوە بچۆ بۆ لای هەر چوار خاڵەکە پێش تەواوبوونی کات {name}!',
+    ],
+    linesEn: [
+      'Hi {name}, 4 VIP passengers downtown need a fast ride across districts.',
+      'Follow the green pickup markers and complete all 4 fares on time!',
+    ],
+    reward: 400,
+  },
+  bmw_sprint: {
+    type: 'bmw_sprint',
+    callerCkb: 'بەڕێز سیروان',
+    callerEn: 'Sirwan VIP',
+    roleCkb: 'خاوەن پێشانگای ئۆتۆمبێل',
+    roleEn: 'Luxury Auto Club',
+    avatarBg: '#1e293b',
+    shirtColor: '#0ea5e9',
+    hatColor: '#f8fafc',
+    linesCkb: [
+      'سڵاو {name}! ئەمڕۆ تاقیکردنەوەی خێرایی BMW 770iـەکەمانە لەسەر شەقامی سەرەکی.',
+      'سواربە و بە خێرایی بە هەر ٥ خاڵە سەوزەکەدا تێپەڕە!',
+    ],
+    linesEn: [
+      'Welcome {name}! Today we test our executive BMW 770i on the main boulevard.',
+      'Hit the gas and clear all 5 highway speed checkpoints before time runs out!',
+    ],
+    reward: 550,
+  },
+  marziya_cargo: {
+    type: 'marziya_cargo',
+    callerCkb: 'وەستا سەردار',
+    callerEn: 'Sardar Trade',
+    roleCkb: 'بازرگانی کەلوپەل',
+    roleEn: 'Heavy Logistics Lead',
+    avatarBg: '#3f6212',
+    shirtColor: '#84cc16',
+    hatColor: '#fef3c7',
+    linesCkb: [
+      'کاک {name}، بارێکی قورسمان هەیە و تەنها مەرزیەکە پێی دەگاتە گەڕەک و بەندەر!',
+      'مەرزیەکەمان بۆ ئامادە کردوویت — هەر ٤ شوێنەکە تەواو بکە و 480 دینار وەربگرە.',
+    ],
+    linesEn: [
+      '{name}, we have heavy crates moving across districts — only the tough Marziya can haul them!',
+      'Your Marziya pickup is ready outside — hit all 4 cargo dropoffs for 480 IQD.',
+    ],
+    reward: 480,
+  },
+  vectra_rally: {
+    type: 'vectra_rally',
+    callerCkb: 'کاک هێمن',
+    callerEn: 'Hemn Tuners',
+    roleCkb: 'تیپی ئۆپڵ ڤێکترا',
+    roleEn: 'Vectra Street Club',
+    avatarBg: '#334155',
+    shirtColor: '#94a3b8',
+    hatColor: '#0ea5e9',
+    linesCkb: [
+      '{name}، ئۆپڵ ڤێکترای کلاسیک ئامادەیە بۆ تاقیکردنەوە لە کۆڵان و شەقامەکانی شار.',
+      'بە وریایی لە نێو هەموو پێچەکاندا بە ٥ خاڵە سەوزەکەدا بڕۆ!',
+    ],
+    linesEn: [
+      '{name}, a tuned classic Opel Vectra is fueled and waiting for a technical street run.',
+      'Carve through all 5 tight corner checkpoints and bring it home cleanly!',
+    ],
+    reward: 460,
+  },
+  honda_courier: {
+    type: 'honda_courier',
+    callerCkb: 'کاک زانا',
+    callerEn: 'Zana Express',
+    roleCkb: 'گەیاندنی خێرا بە ماتۆڕ',
+    roleEn: 'Fast Moto Delivery',
+    avatarBg: '#991b1b',
+    shirtColor: '#f97316',
+    hatColor: '#f8fafc',
+    linesCkb: [
+      'سڵاو {name}! بە ماتۆڕی هۆندا ئێرانییەکە زۆر بە خێرایی لە قەرەباڵغییەکان دەربچۆ.',
+      '٥ پاکەتی بەپەلە بگەیەنە نێو بازاڕ و گەڕەکەکان!',
+    ],
+    linesEn: [
+      'Hey {name}! Hop on the nimble Honda CG 125 Irani and weave through city traffic.',
+      'Hit 5 express delivery drops across downtown and neighborhoods!',
+    ],
+    reward: 420,
+  },
+  bazaarrun: {
+    type: 'bazaarrun',
+    callerCkb: 'خاتوو چیمەن',
+    callerEn: 'Chiman Bazaar',
+    roleCkb: 'سەرپەرشتیاری بازاڕ',
+    roleEn: 'Grand Bazaar Steward',
+    avatarBg: '#9d174d',
+    shirtColor: '#ec4899',
+    hatColor: '#fde047',
+    linesCkb: [
+      'سڵاو {name}، پێویستمان بە کۆکردنەوەی ٤ وەسڵ و سەردانی دوکانەکانی ناوەندی شار هەیە.',
+      'بە خێرایی سەردانی هەر ٤ خاڵە سەوزەکە بکە!',
+    ],
+    linesEn: [
+      'Hello {name}, could you quickly collect 4 merchant receipts around the Grand Bazaar?',
+      'Dash between all 4 green plaza checkpoints and claim your 340 IQD!',
+    ],
+    reward: 340,
+  },
+  riverpatrol: {
+    type: 'riverpatrol',
+    callerCkb: 'ڕائید ئارام',
+    callerEn: 'Ranger Aram',
+    roleCkb: 'پارێزەری قەراغ چەم',
+    roleEn: 'Waterfront Safety',
+    avatarBg: '#0e7490',
+    shirtColor: '#06b6d4',
+    hatColor: '#0f172a',
+    linesCkb: [
+      '{name}، دڵنیابە لە سەلامەتی قەراغ چەم و ناوچەی کەناراو و پارکەکان.',
+      'سەردانی هەر ٤ خاڵە چاودێرییەکە بکە لەسەر قەراغ ئاوەکە.',
+    ],
+    linesEn: [
+      '{name}, we need a quick sweep along the riverfront beach and lakeside piers.',
+      'Check in at all 4 green waterfront patrol stations before the timer expires.',
+    ],
+    reward: 390,
+  },
+  citadel_tour: {
+    type: 'citadel_tour',
+    callerCkb: 'پەروا گەشتیار',
+    callerEn: 'Parwa Guide',
+    roleCkb: 'ڕێبەری گەشتیاری',
+    roleEn: 'Heritage Tour Guide',
+    avatarBg: '#047857',
+    shirtColor: '#10b981',
+    hatColor: '#fef3c7',
+    linesCkb: [
+      'سڵاو {name}! شوێنە مێژووییەکانی شار چاوەڕێن، لە قەڵاوە هەتا ناوەندی شار.',
+      'سەردانی هەر ٤ خاڵە گەشتیارییەکە بکە و 360 دینار ببەرەوە!',
+    ],
+    linesEn: [
+      'Hi {name}! Lead our heritage route from the historic Citadel down to the central square.',
+      'Visit all 4 cultural checkpoints around the city for 360 IQD!',
+    ],
+    reward: 360,
+  },
+  ambush_clear: {
+    type: 'ambush_clear',
+    callerCkb: 'نەناسراو X',
+    callerEn: 'Agent X',
+    roleCkb: 'ئەرکی نهێنی گەڕەک',
+    roleEn: 'Tactical Dispatch',
+    avatarBg: '#4c1d95',
+    shirtColor: '#7c3aed',
+    hatColor: '#020617',
+    linesCkb: [
+      '{name}، چوار خاڵی گومانلێکراو لە گۆشەکانی شار هەیە کە دەبێت بە خێرایی پاک بکرێنەوە.',
+      'ئامادەبە و بە وریایی هەر ٤ خاڵەکە تەواو بکە!',
+    ],
+    linesEn: [
+      '{name}, four suspect dropzones across the outer corners need immediate inspection.',
+      'Gear up and reach all 4 tactical checkpoints before the clock runs out!',
+    ],
+    reward: 650,
+  },
+  mega_stunt: {
+    type: 'mega_stunt',
+    callerCkb: 'شوان ستانت',
+    callerEn: 'Shwan Stunts',
+    roleCkb: 'پاڵەوانێتی بازدان',
+    roleEn: 'Mega Aerial Show',
+    avatarBg: '#b45309',
+    shirtColor: '#f59e0b',
+    hatColor: '#0f172a',
+    linesCkb: [
+      '{name}، ئەمجارە بەرنامەیەکی گەورەترمان هەیە — تەواوی شار سەیرت دەکەن!',
+      'بە BMW یان ماتۆڕی خێرا ٤ جار بەسەر ڕامپە زەردەکاندا بازبدە و 520 دینار ببەرەوە!',
+    ],
+    linesEn: [
+      '{name}, we are filming a massive aerial highlight reel across the city tonight!',
+      'Catch huge air off the yellow stunt ramps 4 times to win 520 IQD!',
+    ],
+    reward: 520,
+  },
+  night_chase: {
+    type: 'night_chase',
+    callerCkb: 'کاک ڕێباز',
+    callerEn: 'Big Rebaz',
+    roleCkb: 'ئاگادارکردنەوەی بەرز (٣ ئەستێرە)',
+    roleEn: 'Code Red Pursuit',
+    avatarBg: '#450a0a',
+    shirtColor: '#b91c1c',
+    hatColor: '#000000',
+    linesCkb: [
+      'پۆلیس بە تەواوی هێزەوە لەسەر ٣ ئەستێرە بەدواتەوەن {name}!',
+      'یان لە خانووەکانت خۆت بشارەوە یان بە خێرایی لە پۆلیس ون ببە و 750 دینار ببەرەوە!',
+    ],
+    linesEn: [
+      'All units are scrambling on a 3-Star alert, {name}!',
+      'Hide out inside your owned safehouse or outrun every patrol car for 750 IQD!',
+    ],
+    reward: 750,
+  },
+  wedding_convoy: {
+    type: 'wedding_convoy',
+    callerCkb: 'زاوا شێرزاد',
+    callerEn: 'Sherzad Groom',
+    roleCkb: 'کاروانی شایی و زەماوەند',
+    roleEn: 'Wedding Convoy Lead',
+    avatarBg: '#be185d',
+    shirtColor: '#f43f5e',
+    hatColor: '#f8fafc',
+    linesCkb: [
+      'ئەمشەو زەماوەند و شاییمانە {name}! کاروانی ئۆتۆمبێلی بووک و زاوا دەبەین بە ناو شاردا.',
+      'بە هۆرن و خۆشییەوە بە ٥ خاڵە سەوزەکەدا بڕۆ هەتا گەیشتن بە هۆڵی شایی!',
+    ],
+    linesEn: [
+      'Tonight is a huge Kurdish wedding celebration, {name}!',
+      'Lead the wedding convoy along all 5 green city checkpoints to kick off the Shayi dance!',
+    ],
+    reward: 600,
+  },
+  tea_delivery: {
+    type: 'tea_delivery',
+    callerCkb: 'وەستا عومەر',
+    callerEn: 'Usta Omar',
+    roleCkb: 'سەرپەرشتیاری چایخانە',
+    roleEn: 'Chaikhana Master',
+    avatarBg: '#78350f',
+    shirtColor: '#d97706',
+    hatColor: '#fef3c7',
+    linesCkb: [
+      'سڵاو {name}! سەماوەرە گەرمەکان ئامادەن و پێویستمان بە گەیاندنی خێرایە بۆ ٤ گۆڕەپان.',
+      'پێش ئەوەی چاکە سارد ببێتەوە هەر ٤ خاڵە سەوزەکە بگەیەنە!',
+    ],
+    linesEn: [
+      'Hello {name}! Fresh Samovar tea urns need fast delivery to 4 busy plazas.',
+      'Deliver them hot across all 4 green markers before the timer hits zero!',
+    ],
+    reward: 380,
+  },
 };
 
 export const VEHICLE_SPECS: Record<
@@ -659,6 +1440,42 @@ export const VEHICLE_SPECS: Record<
     turnSpeed: 2.5,
     price: 0,
     defaultColor: '#3b82f6',
+  },
+  marziya: {
+    nameCkb: 'مەرزیە (پیکئەپی لاند کرۆزەر)',
+    nameEn: 'Marziya Pickup',
+    maxSpeed: 31,
+    accel: 21,
+    turnSpeed: 2.35,
+    price: 780,
+    defaultColor: '#f8fafc',
+  },
+  bmw770i: {
+    nameCkb: 'BMW 770i',
+    nameEn: 'BMW 770i',
+    maxSpeed: 44,
+    accel: 29,
+    turnSpeed: 2.85,
+    price: 1350,
+    defaultColor: '#1e293b',
+  },
+  vectra: {
+    nameCkb: 'Opel Vectra',
+    nameEn: 'Opel Vectra',
+    maxSpeed: 33,
+    accel: 22,
+    turnSpeed: 2.65,
+    price: 520,
+    defaultColor: '#94a3b8',
+  },
+  hondairani: {
+    nameCkb: 'ماتۆڕی هۆندا ئێرانی (CG 125)',
+    nameEn: 'Honda Irani Moto',
+    maxSpeed: 35,
+    accel: 25,
+    turnSpeed: 3.55,
+    price: 320,
+    defaultColor: '#dc2626',
   },
   sports: {
     nameCkb: 'ئۆتۆمبێلی وەرزشی',
@@ -705,15 +1522,30 @@ export const VEHICLE_SPECS: Record<
     price: 1500,
     defaultColor: '#1e293b',
   },
+  ambulance: {
+    nameCkb: 'ئەمبوڵانسی ١٢٢',
+    nameEn: 'Ambulance 122',
+    maxSpeed: 34,
+    accel: 22,
+    turnSpeed: 2.4,
+    price: 1400,
+    defaultColor: '#f8fafc',
+  },
 };
 
 export const DEFAULT_CUSTOMIZATION: PlayerCustomization = {
+  gender: 'boy',
   outfitStyle: 'kurdish',
   shirtColor: '#334155',
   pantsColor: '#475569',
   sashColor: '#dc2626',
   skinColor: '#f1c27d',
   hairColor: '#1f2937',
+  hairStyle: 'classic',
+  beardStyle: 'stubble',
+  lipstickColor: 'none',
+  eyeshadowColor: 'none',
+  blushColor: 'none',
   hatStyle: 'jamadani',
   hatColor: '#f8fafc',
   glasses: false,
@@ -746,8 +1578,13 @@ export const TEXT = {
     gadgetsShop: 'دوکانی کەرەستە',
     weaponsShop: 'دوکانی دەمانچە و چەک',
     teahouseShop: 'چایخانەی کەرکوک',
+    barberShop: 'سەرتاشخانە',
+    salonShop: 'ساڵۆنی قژ و مەیکئەپ',
+    policeStation: 'بنکەی پۆلیس',
+    bank: 'بانکی ناوەندی',
+    atm: 'ئامێری ATM',
     housesShop: 'کڕینی خانوو',
-    activities: 'ئەرکەکان (Missions)',
+    activities: '٢٠ ئەرکەکە (Missions)',
     phoneTitle: 'مۆبایل و ئەرکەکان',
     mapTitle: 'نەخشەی شار',
     hide: 'خۆحەشاردان',
@@ -806,7 +1643,7 @@ export const TEXT = {
     busrouteTitle: 'شۆفێری پاسی کەرکوک',
     startActivity: 'دەستپێکردن',
     cancelMission: 'هەڵوەشاندنەوەی ئەرک',
-    payBribe: 'لابردنی پۆلیس ($150)',
+    payBribe: 'لابردنی پۆلیس (150 دینار)',
     talkAi: 'قسەکردن (AI)',
     shayi: 'شایی',
     stopShayi: 'وەستان',
@@ -826,8 +1663,13 @@ export const TEXT = {
     gadgetsShop: 'Gadget & Toy Shop',
     weaponsShop: 'Gun & Weapon Shop',
     teahouseShop: 'Kirkuk Chaikhana',
+    barberShop: 'Barbershop & Salon',
+    salonShop: 'Girls Hair & Makeup',
+    policeStation: 'Police Station',
+    bank: 'Central Bank',
+    atm: 'Street ATM',
     housesShop: 'Buy Houses',
-    activities: 'Missions',
+    activities: '20 City Missions',
     phoneTitle: 'Kurdistan Mobile',
     mapTitle: 'Kurdistan City Map',
     hide: 'Hide',
@@ -886,7 +1728,7 @@ export const TEXT = {
     busrouteTitle: 'Kirkuk Bus Route',
     startActivity: 'Start Mission',
     cancelMission: 'Cancel Mission',
-    payBribe: 'Clear Wanted ($150)',
+    payBribe: 'Clear Wanted (150 IQD)',
     talkAi: 'AI Chat',
     shayi: 'Shayi',
     stopShayi: 'Stop',

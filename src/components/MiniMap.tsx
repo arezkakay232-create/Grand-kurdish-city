@@ -78,8 +78,26 @@ export function MiniMap({ engineRef, onOpenFullMap }: MiniMapProps) {
                 ? '#ef4444'
                 : s.type === 'teahouse'
                 ? '#d97706'
+                : s.type === 'barber'
+                ? '#38bdf8'
+                : s.type === 'salon'
+                ? '#ec4899'
+                : s.type === 'police_station'
+                ? '#2563eb'
+                : s.type === 'bank'
+                ? '#fbbf24'
                 : '#a855f7';
             ctx.fillRect(sx - 3.5, sz - 3.5, 7, 7);
+          }
+
+          // Street ATMs (emerald/cyan)
+          if (snap.atms) {
+            for (const atm of snap.atms) {
+              const ax = (atm.x - snap.playerX) * scale;
+              const az = (atm.z - snap.playerZ) * scale;
+              ctx.fillStyle = '#10b981';
+              ctx.fillRect(ax - 2.5, az - 2.5, 5, 5);
+            }
           }
 
           // Houses (Emerald if owned, Amber if for sale)
@@ -107,7 +125,18 @@ export function MiniMap({ engineRef, onOpenFullMap }: MiniMapProps) {
             ctx.fill();
           }
 
-          // Vehicles & Police
+          // Hospital Medical Cross (+)
+          if (snap.hospital) {
+            const hx = (snap.hospital.x - snap.playerX) * scale;
+            const hz = (snap.hospital.z - snap.playerZ) * scale;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(hx - 5, hz - 5, 10, 10);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(hx - 1.4, hz - 3.6, 2.8, 7.2);
+            ctx.fillRect(hx - 3.6, hz - 1.4, 7.2, 2.8);
+          }
+
+          // Vehicles & Police & Ambulance
           for (const v of snap.vehicles) {
             const vx = (v.x - snap.playerX) * scale;
             const vz = (v.z - snap.playerZ) * scale;
@@ -116,6 +145,18 @@ export function MiniMap({ engineRef, onOpenFullMap }: MiniMapProps) {
             ctx.beginPath();
             ctx.arc(vx, vz, v.isPolice ? 3.2 : 2.1, 0, Math.PI * 2);
             ctx.fill();
+          }
+
+          if (snap.ambulance) {
+            const ax = (snap.ambulance.x - snap.playerX) * scale;
+            const az = (snap.ambulance.z - snap.playerZ) * scale;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ax, az, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.stroke();
           }
 
           // Active Mission Waypoint
@@ -162,7 +203,8 @@ export function MiniMap({ engineRef, onOpenFullMap }: MiniMapProps) {
           ctx.restore();
         }
       }
-      timerId = window.setTimeout(draw, 85);
+      const nextDelay = engineRef.current?.isLowPerfMode() ? 170 : 95;
+      timerId = window.setTimeout(draw, nextDelay);
     };
     draw();
     return () => clearTimeout(timerId);
